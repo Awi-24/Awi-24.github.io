@@ -265,5 +265,4 @@ export const PANEL_LINKS: Record<string, { label: string; href: string }[]> = {
     { label: "Ver a ficha do projeto →", href: "/ez-down" },
     { label: "github.com/Awi-24/ez.down", href: "https://github.com/Awi-24/ez.down" },
   ],
-  agamoto: [{ label: "awi-24.github.io/agamoto →", href: "https://awi-24.github.io/agamoto" }],
 };
