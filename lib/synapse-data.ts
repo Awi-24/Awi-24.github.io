@@ -53,6 +53,7 @@ export const NODES: Node[] = [
   { id: "archivist", label: { pt: "Archivist" }, x: 45, y: 82, r: 1.4, kind: "project", parent: "projetos" },
   { id: "ezdown", label: { pt: "ez.down" }, x: 58, y: 82, r: 1.4, kind: "project", parent: "projetos" },
   { id: "agamoto", label: { pt: "Agamoto" }, x: 71, y: 78, r: 1.4, kind: "project", parent: "projetos" },
+  { id: "arenaslop", label: { pt: "Arena Slop" }, x: 51, y: 88, r: 1.4, kind: "project", parent: "projetos" },
 ];
 
 export type PanelContent = {
@@ -236,6 +237,18 @@ export const PANELS: Record<string, PanelText> = {
       body: "Lightweight, open-source WYSIWYG Markdown editor & reader for Windows, Linux and macOS. Typora-style editing (no raw syntax), Mermaid diagrams, eleven themes and PDF export. Stack: Tauri 2, Milkdown/Crepe.",
     },
   },
+  arenaslop: {
+    pt: {
+      eyebrow: "Projeto · Jogo Android · em breve",
+      title: "Arena Slop",
+      body: "Um feed vertical de simulações no estilo dos vídeos \"qual cor vence\". São 14 jogos: você escolhe uma das quatro cores, aposta pontos fictícios e assiste. Física determinística por seed, chances calculadas por Monte Carlo no próprio aparelho. Stack: React Native, Expo, Skia, TypeScript.",
+    },
+    en: {
+      eyebrow: "Project · Android game · coming soon",
+      title: "Arena Slop",
+      body: "A vertical feed of simulations in the style of \"which color wins\" videos. There are 14 games: pick one of four colors, bet fictional points and watch. Seeded deterministic physics, with odds computed on the device by Monte Carlo. Stack: React Native, Expo, Skia, TypeScript.",
+    },
+  },
   // só em português, de propósito — projeto sobre as eleições brasileiras
   agamoto: {
     pt: {
@@ -265,4 +278,5 @@ export const PANEL_LINKS: Record<string, { label: string; href: string }[]> = {
     { label: "Ver a ficha do projeto →", href: "/ez-down" },
     { label: "github.com/Awi-24/ez.down", href: "https://github.com/Awi-24/ez.down" },
   ],
+  arenaslop: [{ label: "Ver a ficha do projeto →", href: "/arena-slop" }],
 };
