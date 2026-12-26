@@ -54,6 +54,7 @@ export const NODES: Node[] = [
   { id: "ezdown", label: { pt: "ez.down" }, x: 58, y: 82, r: 1.4, kind: "project", parent: "projetos" },
   { id: "agamoto", label: { pt: "Agamoto" }, x: 71, y: 78, r: 1.4, kind: "project", parent: "projetos" },
   { id: "arenaslop", label: { pt: "Arena Slop" }, x: 51, y: 88, r: 1.4, kind: "project", parent: "projetos" },
+  { id: "naiah", label: { pt: "Naiah" }, x: 38, y: 88, r: 1.4, kind: "project", parent: "projetos" },
 ];
 
 export type PanelContent = {
@@ -249,6 +250,18 @@ export const PANELS: Record<string, PanelText> = {
       body: "A vertical feed of simulations in the style of \"which color wins\" videos. There are 14 games: pick one of four colors, bet fictional points and watch. Seeded deterministic physics, with odds computed on the device by Monte Carlo. Stack: React Native, Expo, Skia, TypeScript.",
     },
   },
+  naiah: {
+    pt: {
+      eyebrow: "Projeto · App Android · em breve",
+      title: "Naiah",
+      body: "App de ciclo menstrual que funciona inteiro no celular: sem conta, sem nuvem e sem permissão de internet. Previsão bayesiana que mostra chance e margem de erro, banco criptografado (SQLCipher) e transferência entre aparelhos por QR code. Stack: React Native, Expo, Skia, TypeScript.",
+    },
+    en: {
+      eyebrow: "Project · Android app · coming soon",
+      title: "Naiah",
+      body: "A period tracker that runs entirely on the phone: no account, no cloud and no internet permission. Bayesian forecasts that show chances and margin of error, an encrypted database (SQLCipher) and phone-to-phone transfer by QR code. Stack: React Native, Expo, Skia, TypeScript.",
+    },
+  },
   // só em português, de propósito — projeto sobre as eleições brasileiras
   agamoto: {
     pt: {
@@ -279,4 +292,5 @@ export const PANEL_LINKS: Record<string, { label: string; href: string }[]> = {
     { label: "github.com/Awi-24/ez.down", href: "https://github.com/Awi-24/ez.down" },
   ],
   arenaslop: [{ label: "Ver a ficha do projeto →", href: "/arena-slop" }],
+  naiah: [{ label: "Ver a ficha do projeto →", href: "/naiah" }],
 };
