@@ -458,8 +458,8 @@ export default function Home() {
             <p className={s.note}>{t({ pt: "SENAI CIMATEC, Salvador, BA. 2021 a 2026", en: "SENAI CIMATEC, Salvador, BA. 2021 to 2026" })}</p>
             <p>
               {t({
-                pt: "Um curso que vai do circuito ao software, com média 8,76 de 10. Terminei com o Agamoto como TCC, aprovado com nota máxima.",
-                en: "A degree that goes from circuits to software, with a GPA of 8.76 out of 10. I finished with Agamoto as my thesis, approved with the highest grade.",
+                pt: "Um curso que vai do circuito ao software, com média 8,17 de 10. Terminei com o Agamoto como TCC, aprovado com nota máxima.",
+                en: "A degree that goes from circuits to software, with a GPA of 8.17 out of 10. I finished with Agamoto as my thesis, approved with the highest grade.",
               })}
             </p>
           </div>
