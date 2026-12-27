@@ -9,7 +9,7 @@
  * do que não ter política.
  */
 
-const UPDATED = "16 de setembro de 2026"
+const UPDATED = "26 de dezembro de 2026"
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -111,8 +111,12 @@ export default function NaiahPrivacidade() {
             <strong>Armazenamento</strong> — apenas para você salvar e escolher o arquivo de backup.
           </li>
           <li>
-            <strong>Internet e estado da rede</strong> — declaradas por padrão pelo framework. O app
-            não faz nenhuma requisição de rede; ele funciona igual em modo avião.
+            <strong>Internet</strong> — o app não pede essa permissão, então o próprio Android impede
+            que ele acesse a rede. Ele funciona igual em modo avião.
+          </li>
+          <li>
+            <strong>Estado da rede</strong> — declarada por padrão pelo framework. Ela só permite
+            saber se o celular está conectado; não permite enviar nem receber dados.
           </li>
         </ul>
       </Section>
