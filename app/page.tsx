@@ -43,10 +43,52 @@ function decode(el: Element | null) {
     step += 1;
     const done = Math.floor(step * Math.max(1, final.length / 14));
     // troca letras só dentro da própria palavra: a largura não muda, então a linha não quebra em outro lugar
-    shown = final.slice(0, done) + final.slice(done).replace(/\S+/g, (w) => Array.from(w).sort(() => Math.random() - 0.5).join(""));
+    shown = final.slice(0, done) + final.slice(done).replace(/\S+/g, (w) =>
+      Array.from(w).sort(() => Math.random() - 0.5).map((c) => (Math.random() < 0.3 ? "#%&$=+01"[Math.floor(Math.random() * 8)] : c)).join(""));
     node.data = shown;
     if (done >= final.length) stop();
   }, 35);
+}
+
+// Digita o texto do bloco, com cursor. O que falta já ocupa o seu lugar, transparente: nada se move, e leitores de tela leem tudo.
+function type(root: Element) {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const queue: { node: Text; full: string; rest: HTMLSpanElement }[] = [];
+  while (walker.nextNode()) {
+    const node = walker.currentNode as Text;
+    if (node.data.trim() && !node.parentElement!.closest("[data-decode]")) queue.push({ node, full: node.data, rest: document.createElement("span") });
+  }
+  for (const { node, full, rest } of queue) {
+    rest.dataset.rest = "all";
+    rest.textContent = full;
+    node.data = "";
+    node.after(rest);
+  }
+  const step = Math.ceil(queue.reduce((sum, x) => sum + x.full.length, 0) / 80); // qualquer bloco leva pouco mais de um segundo
+  let at = 0;
+  const timer = setInterval(() => {
+    let left = step;
+    while (left > 0 && queue.length) {
+      const { node, full, rest } = queue[0];
+      const next = Math.min(full.length, at + left);
+      const touched = !rest.isConnected || node.data !== full.slice(0, at); // o React trocou o texto (idioma)
+      if (!touched) {
+        node.data = full.slice(0, next);
+        rest.textContent = full.slice(next);
+        rest.dataset.rest = "";
+      }
+      if (touched || next === full.length) {
+        rest.remove();
+        queue.shift();
+        left -= next - at;
+        at = 0;
+      } else {
+        at = next;
+        left = 0;
+      }
+    }
+    if (!queue.length) clearInterval(timer);
+  }, 16);
 }
 
 // Ajusta o corpo dos títulos para ocupar a largura inteira, em qualquer idioma.
@@ -77,7 +119,7 @@ function Item(p: { path: string; title: string; note?: string; shape?: ShapeId; 
       <div className={s.slot} data-slot aria-hidden="true" />
       <div className={s.text} data-reveal>
         <p className={s.path} aria-hidden="true">+--[ {p.path} ]</p>
-        <h3><span data-decode>{p.title}</span></h3>
+        <h3><span data-decode data-text={p.title}>{p.title}</span></h3>
         {p.note && <p className={s.note}>{p.note}</p>}
         <div className={s.body}>{p.children}</div>
       </div>
@@ -141,11 +183,12 @@ export default function Home() {
     let current: (typeof blocks)[number] | undefined;
     const links = main.current!.querySelectorAll("nav a");
 
-    // Cada bloco se imprime na tela na primeira vez em que aparece (home.module.css, [data-live]).
+    // Cada bloco é digitado na primeira vez em que aparece (home.module.css, [data-live]).
     const seen = new IntersectionObserver(
       (entries) => {
         for (const e of entries) if (e.isIntersecting) {
           e.target.setAttribute("data-seen", "");
+          if (!still && !e.target.matches("[data-fit]")) type(e.target);
           seen.unobserve(e.target);
         }
       },
@@ -205,16 +248,18 @@ export default function Home() {
       const low = lead ? (lead.offsetTop + lead.offsetHeight / 2) / vh - 0.5 : next.reading.low;
       car.current?.setReading({ ...next.reading, low, build: Math.min(1, Math.max(0, 1 - (below - 0.04) / 0.32)) });
       if (next !== current) {
+        current?.el.removeAttribute("data-now");
         current = next;
+        next.el.setAttribute("data-now", "");
         links.forEach((a, i) => a.toggleAttribute("data-here", i === next.reading.section - 1));
         if (!still) next.el.querySelectorAll("[data-decode]").forEach(decode);
       }
     }
 
-    import("@/components/car/scene")
-      .then(({ createCarScene }) => {
+    Promise.all([import("@/components/car/scene"), import("@/components/car/model").then((m) => m.loadCar())])
+      .then(([{ createCarScene }, model]) => {
         if (cancelled || !canvas.current) return;
-        car.current = createCarScene(canvas.current, {
+        car.current = createCarScene(canvas.current, model, {
           reducedMotion: still,
           maxWidth: MAX_WIDTH,
           onFrame: (b) => dodge.current?.update(b),
@@ -311,9 +356,9 @@ export default function Home() {
           </p>
         </div>
         </div>
-        <div className={`${s.section} ${s.around}`} data-side={0} data-reveal>
+        <div className={`${s.section} ${s.around}`} data-side={0}>
           {PROFILE.map((x) => (
-            <div key={x.name.en}>
+            <div key={x.name.en} data-reveal>
               <h2>{t(x.name)}</h2>
               <p>{t(x.text)}</p>
             </div>
@@ -394,9 +439,9 @@ export default function Home() {
             <p>{t({ pt: "O motor de tudo o que apareceu até aqui: as ferramentas que uso e onde cada uma entrou.", en: "The engine behind everything so far: the tools I use, and where each one came in." })}</p>
           </div>
         </div>
-        <div className={s.around} data-side={0} data-reveal>
+        <div className={s.around} data-side={0}>
           {STACK.map((g) => (
-            <div key={g.name.en}>
+            <div key={g.name.en} data-reveal>
               <h3>{t(g.name)}</h3>
               <p>{t(g.items)}</p>
               <p className={s.where}>{t(g.where)}</p>
@@ -419,9 +464,9 @@ export default function Home() {
             </p>
           </div>
         </div>
-        <div className={s.around} data-side={0} data-reveal>
+        <div className={s.around} data-side={0}>
           {DEGREE.map((d) => (
-            <div key={d.name.en}>
+            <div key={d.name.en} data-reveal>
               <h3>{t(d.name)}</h3>
               <p>{t(d.text)}</p>
             </div>

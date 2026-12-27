@@ -44,9 +44,9 @@ export const PROFILE: { name: T; text: T }[] = [
 
 export const JOBS: (Entry & { id: string; company: string; when: T; place: string; items: Entry[] })[] = [
   {
-    id: "ai-lead",
+    id: "software-developer",
     company: "Ford Motor Company",
-    title: { pt: "AI Lead e engenheiro de software", en: "AI Lead and software engineer" },
+    title: { pt: "Software Developer I", en: "Software Developer I" },
     when: { pt: "Maio de 2024 até hoje", en: "May 2024 to present" },
     place: "Camaçari, BA",
     text: {

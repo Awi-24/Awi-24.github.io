@@ -124,12 +124,28 @@
 .item[data-side="-1"] { margin-left: auto; }
 .path { position: relative; width: 100%; overflow: hidden; white-space: nowrap; color: #9a9aa6; font-size: 0.875rem; }
 .path::after { content: "------------------------------------------------------------------------"; margin-left: 0.5ch; }
-/* título como tira colada, torta */
-.page .item h3 { font-size: clamp(1.6rem, 3vw, 2.75rem); font-stretch: 100%; line-height: 1.12; letter-spacing: -0.02em; transform: rotate(-1.2deg); }
-.item h3 span { background: var(--accent); color: #000; padding: 0 0.18em; box-decoration-break: clone; -webkit-box-decoration-break: clone; overflow-wrap: anywhere; }
+.page .item h3 { font-size: clamp(1.6rem, 3vw, 2.75rem); font-stretch: 100%; line-height: 1.08; letter-spacing: -0.01em; color: var(--accent); }
+.item h3 span { position: relative; display: inline-block; overflow-wrap: anywhere; }
+.item:not([data-role]) .note { color: #c9c9d2; }
+/* glitch do bloco em leitura: duas fatias do título escapam por um instante, ao chegar e depois a cada 6 s */
+.item h3 span::before, .item h3 span::after { content: attr(data-text); position: absolute; inset: 0; opacity: 0; pointer-events: none; }
+.item h3 span::before { color: #fff; }
+:is([data-now].item, [data-now] .item) h3 span::before { animation: tear 6s steps(1) infinite; }
+:is([data-now].item, [data-now] .item) h3 span::after { animation: tear2 6s steps(1) infinite; }
+@keyframes tear {
+  0% { opacity: 1; clip-path: inset(14% 0 62% 0); transform: translateX(-0.18em); }
+  2% { opacity: 1; clip-path: inset(60% 0 16% 0); transform: translateX(0.22em); }
+  4% { opacity: 1; clip-path: inset(36% 0 48% 0); transform: translateX(-0.1em); }
+  6%, 100% { opacity: 0; }
+}
+@keyframes tear2 {
+  0% { opacity: 1; clip-path: inset(66% 0 10% 0); transform: translateX(0.3em); }
+  3% { opacity: 1; clip-path: inset(8% 0 74% 0); transform: translateX(-0.24em); }
+  5%, 100% { opacity: 0; }
+}
 /* cargo: um nível acima, sem a tira */
-.page .item[data-role] h3 { font-size: clamp(1.9rem, 3.6vw, 3.25rem); line-height: 1; transform: none; }
-.item[data-role] h3 span { background: none; color: inherit; padding: 0; }
+.page .item[data-role] h3 { font-size: clamp(1.9rem, 3.6vw, 3.25rem); line-height: 1; color: #fff; }
+.item[data-role] h3 span::before { color: var(--accent); }
 .body { display: flex; flex-direction: column; gap: 0.9rem; min-width: 0; }
 .about { display: flex; gap: 1.1rem; align-items: flex-start; }
 .body img { flex: none; width: 64px; height: 64px; object-fit: contain; background: #16161c; }
@@ -225,13 +241,16 @@
   .page .around :is(h2, h3) { font-size: 1.125rem; margin-bottom: 0.35rem; }
 }
 
-/* ---------- celular: objeto preso no topo, texto corre por baixo ---------- */
+/* ---------- celular: objeto preso no alto, texto corre por baixo ---------- */
 @media (max-width: 899px) {
   .nav, .meter { display: none; }
   .lang { margin-left: auto; margin-right: -0.5rem; }
   .bar { padding-block: 0.5rem; }
-  .stage { bottom: auto; height: 42svh; z-index: 2; background: #000; }
-  .hero { padding-top: calc(42svh + 1rem); justify-content: flex-start; gap: 1.5rem; }
+  /* a cena cobre a tela toda e o fundo continua por trás do texto; o véu só apaga o texto que sobe até o objeto */
+  .stage { z-index: 2; pointer-events: none; }
+  .stage::before { content: ""; position: absolute; inset: 0 0 auto; height: 43svh; background: linear-gradient(#000 70%, transparent); }
+  .stage canvas { position: relative; }
+  .hero { padding-top: calc(42svh + 1.5rem); justify-content: flex-start; gap: 1.5rem; }
   .outline { display: none; }
   .hero h1 { position: static; font-size: 13.4vw; }
   .heroFoot { z-index: auto; }
@@ -249,20 +268,16 @@
   .hero h1 span::before, .hero h1 span::after { animation: none; }
 }
 
-/* ---------- entrada: o texto se imprime da esquerda para a direita, linha após linha ---------- */
+/* ---------- entrada: o texto é digitado (type, em page.tsx) ---------- */
+.page [data-rest] { color: transparent; }
+.page [data-rest=""]::before { content: ""; position: absolute; width: 0.6em; height: 1.2em; background: var(--accent); }
+.page li:has([data-rest="all"])::before { opacity: 0; }
 @media screen and (prefers-reduced-motion: no-preference) {
-  .page[data-live] :is(.text > :not(.body), .body > *, .lead > *, .timeline > li, .around > div) { clip-path: inset(-0.5em 100% -0.5em -0.5em); }
-  .page[data-live] :is([data-seen].text > :not(.body), [data-seen] .body > *, [data-seen].lead > *, [data-seen] .timeline > li, [data-seen].around > div) {
-    clip-path: inset(-0.5em);
-    transition: clip-path 0.7s steps(24) var(--wait, 0s);
-  }
-  .text > :nth-child(2), .around > :nth-child(2) { --wait: 0.12s; }
-  .text > :nth-child(3), .lead > :nth-child(2), .around > :nth-child(3) { --wait: 0.24s; }
-  .body > :first-child, .lead > :nth-child(3), .around > :nth-child(4), .timeline > li:nth-child(1) { --wait: 0.36s; }
-  .body > :nth-child(2), .around > :nth-child(5), .timeline > li:nth-child(2) { --wait: 0.52s; }
-  .body > :nth-child(3), .around > :nth-child(6), .timeline > li:nth-child(3) { --wait: 0.68s; }
-  .body > :nth-child(4), .around > :nth-child(n + 7) { --wait: 0.84s; }
+  .page[data-live] [data-reveal]:not([data-seen]) { opacity: 0; }
   /* o título da seção se estica até ocupar a largura */
-  .page[data-live] .title span { transform: scaleX(0.12); opacity: 0; }
-  .page[data-live] .title[data-seen] span { transform: none; opacity: 1; transition: transform 0.9s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.15s; }
+  .page[data-live] .title span { transform: scaleX(0.12); }
+  .page[data-live] .title[data-seen] span { transform: none; transition: transform 0.9s cubic-bezier(0.16, 1, 0.3, 1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .page .item h3 span::before, .page .item h3 span::after { animation: none; }
 }

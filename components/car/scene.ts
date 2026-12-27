@@ -3,10 +3,11 @@ import { LineMaterial } from "three/examples/jsm/lines/LineMaterial.js";
 import { LineSegments2 } from "three/examples/jsm/lines/LineSegments2.js";
 import { LineSegmentsGeometry } from "three/examples/jsm/lines/LineSegmentsGeometry.js";
 import { createAscii } from "./ascii";
-import * as body from "./body";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import type { CarModel } from "./model";
 import { PROPS, type PropId } from "./props";
 
-// Um cupê genérico (superfícies em body.ts): cada grupo é uma peça que se afasta do centro
+// O carro (model.ts): cada grupo é uma peça que se afasta do centro
 // conforme `explode`, e cada peça aponta para uma seção da página (`part`).
 // Eixos: +x é a frente do carro, +y é para cima, +z é o lado do passageiro mais perto da câmera.
 
@@ -21,17 +22,18 @@ export const PURPLE = "#a566ff";
 // Elipse que o carro ocupa na tela, em pixels da janela.
 export type Bounds = { x: number; y: number; rx: number; ry: number };
 const GHOST = "#73737f"; // peças fora de foco
+const GHOST_PAINT = "#23212b"; // o mesmo, no metal da lataria, que já reflete luz
 
 type View = { explode: number; yaw: number; pitch: number; dist: number; focus?: PartId };
 
 // Um estado por seção, na ordem da página (os fundos em ascii.ts seguem a mesma ordem).
 const VIEWS: View[] = [
   { explode: 0, yaw: -0.62, pitch: 0.16, dist: 9 },
-  { explode: 0.8, yaw: -0.7, pitch: -0.42, dist: 12, focus: "floor" },
+  { explode: 0.9, yaw: -0.7, pitch: -0.3, dist: 12.2, focus: "floor" },
   { explode: 0.5, yaw: -1.08, pitch: 0.12, dist: 8.8, focus: "lights" },
-  { explode: 0.85, yaw: -0.5, pitch: 0.3, dist: 12.6, focus: "body" },
-  { explode: 0.8, yaw: -0.95, pitch: 0.42, dist: 12.4, focus: "engine" },
-  { explode: 0.75, yaw: -0.38, pitch: 0.16, dist: 12, focus: "wheels" },
+  { explode: 0.95, yaw: -0.5, pitch: 0.3, dist: 13, focus: "body" },
+  { explode: 0.95, yaw: -0.8, pitch: 0.3, dist: 14, focus: "engine" },
+  { explode: 0.85, yaw: -0.38, pitch: 0.2, dist: 13, focus: "wheels" },
   { explode: 0, yaw: -0.85, pitch: 0.16, dist: 7.4 },
 ];
 
@@ -45,18 +47,19 @@ type Shape = { flat?: boolean; holder: THREE.Group; slot?: HTMLElement; group: T
 type Part = { mesh: THREE.Mesh; home: THREE.Vector3; turn: THREE.Quaternion; size: THREE.Vector3; cloud: THREE.Vector3; spin: THREE.Quaternion };
 
 // Altura de cada peça já desmontada, para a câmera mirar nela. Na horizontal o carro gira sempre no próprio eixo.
-const HEIGHT: Record<PartId, number> = { floor: 0.2, lights: 0.68, body: 1.05, engine: 1.05, wheels: 0.3 };
+const HEIGHT: Record<PartId, number> = { floor: 0.15, lights: 0.6, body: 0.8, engine: 0.95, wheels: 0.35 };
 
 type Piece = {
   shape: Shape;
   group: THREE.Group;
   offset: THREE.Vector3;
   part?: PartId;
-  materials: { mat: THREE.MeshPhongMaterial | THREE.MeshBasicMaterial; color: string }[];
+  materials: { mat: THREE.MeshPhongMaterial | THREE.MeshBasicMaterial | THREE.MeshStandardMaterial; color: string }[];
 };
 
 export function createCarScene(
   canvas: HTMLCanvasElement,
+  model: CarModel,
   opts: { reducedMotion: boolean; maxWidth: number; onPick: (p: PartId) => void; onFrame: (b: Bounds) => void },
 ) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
@@ -66,6 +69,10 @@ export function createCarScene(
   ascii.uniforms.accent.value.set(PURPLE);
 
   const scene = new THREE.Scene();
+  // reflexos de estúdio na pintura e nos vidros
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const studio = pmrem.fromScene(new RoomEnvironment(), 0.03).texture;
+  pmrem.dispose();
   const camera = new THREE.PerspectiveCamera(26, 1, 0.1, 100);
   const stage = new THREE.Group();
   scene.add(stage);
@@ -92,7 +99,7 @@ export function createCarScene(
   rim.position.set(-5, 4, -4);
   scene.add(rim);
 
-  const line = new LineMaterial({ color: "#000000", linewidth: 2 });
+  const line = new LineMaterial({ color: "#000000", linewidth: 3 });
   const thin = new LineMaterial({ color: "#000000", linewidth: 1.8 });
 
   const pieces: Piece[] = [];
@@ -118,8 +125,9 @@ export function createCarScene(
     color: string,
     pos: [number, number, number] = [0, 0, 0],
     rot: [number, number, number] = [0, 0, 0],
+    paint?: THREE.MeshStandardMaterial, // peças do modelo: material próprio
   ) {
-    const mat = p.shape.flat ? new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide }) : new THREE.MeshPhongMaterial({
+    const mat = paint ?? (p.shape.flat ? new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide }) : new THREE.MeshPhongMaterial({
       color,
       specular: color === WINDOW ? "#ffffff" : "#666666",
       shininess: color === WINDOW ? 18 : 45,
@@ -127,13 +135,13 @@ export function createCarScene(
       polygonOffset: true,
       polygonOffsetFactor: 1.5,
       polygonOffsetUnits: 1.5,
-    });
+    }));
     const mesh = new THREE.Mesh(geo, mat);
     mesh.position.set(...pos);
     mesh.rotation.set(...rot);
     mesh.userData.part = p.part;
-    if (!p.shape.flat) {
-      const edges = new THREE.EdgesGeometry(geo, 28);
+    if (!p.shape.flat && (!paint || color === PAINT.car[0])) {
+      const edges = new THREE.EdgesGeometry(geo, paint ? 50 : 28); // na lataria, só os vãos entre as peças
       mesh.add(new LineSegments2(new LineSegmentsGeometry().fromEdgesGeometry(edges), p.shape === carShape ? line : thin));
       edges.dispose();
     }
@@ -163,19 +171,8 @@ export function createCarScene(
   const cyl = (r: number, h: number, seg = 28, r2 = r) => new THREE.CylinderGeometry(r2, r, h, seg);
   const Q = Math.PI / 2;
 
-  // ---------- assoalho ----------
-  const floor = piece([0, -0.95, 0], "floor");
-  add(floor, box(3.7, 0.07, 1.45), carColor, [0, 0.4, 0]);
-  for (const z of [-0.56, 0.56]) add(floor, box(3.85, 0.13, 0.13), STEEL, [0, 0.3, z]);
-  for (const x of [-1.75, -0.75, 0.55, 1.75]) add(floor, box(0.12, 0.1, 1.2), STEEL, [x, 0.31, 0]);
-  add(floor, box(2.3, 0.14, 0.26), carColor, [-0.35, 0.49, 0]);
-  add(floor, cyl(0.045, 2.9, 14), STEEL, [-0.35, 0.24, 0.24], [0, 0, Q]);
-  add(floor, cyl(0.12, 0.62, 20), WHITE, [-1.15, 0.22, 0.24], [0, 0, Q]);
-  add(floor, box(0.62, 0.18, 0.62), ink, [-1.0, 0.25, -0.22]);
-  for (const x of body.WHEELS) add(floor, cyl(0.05, 1.5, 14), ink, [x, 0.34, 0], [Q, 0, 0]);
-
   // ---------- motor ----------
-  const engine = piece([0.55, 0.62, 0], "engine");
+  const engine = piece([0.3, 0.36, 0], "engine");
   add(engine, box(0.62, 0.34, 0.5), STEEL, [1.32, 0.66, 0]);
   add(engine, box(0.54, 0.1, 0.2), carColor, [1.32, 0.88, 0.13], [0.3, 0, 0]);
   add(engine, box(0.54, 0.1, 0.2), carColor, [1.32, 0.88, -0.13], [-0.3, 0, 0]);
@@ -188,86 +185,52 @@ export function createCarScene(
   for (let i = 0; i < 4; i++) add(engine, box(0.02, 0.4, 0.07), WHITE, [1.76, 0.66, 0], [(i * Math.PI) / 4, 0, 0]);
   add(engine, cyl(0.12, 0.5, 18, 0.18), STEEL, [0.78, 0.6, 0], [0, 0, -Q]);
 
-  for (const m of carShape.parts) if (m.mesh.userData.part === "engine") m.home.y -= 0.1; // cabe sob o capô
+  for (const m of carShape.parts) m.home.y -= 0.28; // cabe sob o capô
 
-  // ---------- bancos e volante ----------
-  const cabin = piece([0, 0.18, 0]);
-  for (const z of [-0.36, 0.36]) {
-    add(cabin, box(0.5, 0.14, 0.48), WHITE, [0.05, 0.62, z]);
-    add(cabin, box(0.13, 0.56, 0.48), WHITE, [-0.24, 0.9, z], [0, 0, 0.18]);
+  // ---------- modelo ----------
+  // para onde cada peça vai quando o carro se desmonta, e a que seção ela pertence
+  const LAYOUT: Record<string, [[number, number, number], PartId?]> = {
+    floor: [[0, -0.95, 0], "floor"],
+    cabin: [[0, 0.1, 0]],
+    roof: [[-0.1, 0.8, 0], "body"],
+    hood: [[0.75, 0.45, 0], "body"],
+    rear: [[-0.95, 0.3, 0], "body"],
+    doorR: [[0, 0.05, 1.3], "body"],
+    doorL: [[0, 0.05, -1.3], "body"],
+    lights: [[1.75, 0.1, 0], "lights"],
+    tail: [[-1.75, 0.45, 0], "lights"],
+  };
+  // cor, metal, aspereza
+  const PAINT: Record<string, [string, number, number]> = {
+    car: ["#8a45f0", 0.96, 0.3],
+    dark: ["#1a1526", 0.9, 0.45],
+    glass: ["#4a4460", 1, 0.08],
+    ink: [ink, 0.2, 0.5],
+    steel: [STEEL, 0.6, 0.45],
+    white: ["#7d7888", 0, 0.6],
+    lamp: [LAMP, 0, 0.3],
+    rim: ["#8d889c", 1, 0.32],
+    disc: ["#2c2838", 1, 0.5],
+    pad: [carColor, 0.1, 0.5],
+    tire: ["#120d1e", 0.4, 0.8],
+  };
+  const paint = (id: string) => {
+    const [color, metalness, roughness] = PAINT[id];
+    const mat = new THREE.MeshStandardMaterial({ color, metalness, roughness, envMap: studio, envMapIntensity: 0.9, side: THREE.DoubleSide });
+    if (id === "lamp") mat.emissive.set(LAMP).multiplyScalar(2);
+    return mat;
+  };
+  const groups: Record<string, Piece> = {};
+  for (const m of model.parts) {
+    if (m.piece === "wheel") continue;
+    const [offset, part] = LAYOUT[m.piece];
+    add((groups[m.piece] ??= piece(offset, part)), m.geometry, PAINT[m.color][0], [0, 0, 0], [0, 0, 0], paint(m.color));
   }
-  add(cabin, box(0.45, 0.14, 1.22), WHITE, [-0.8, 0.62, 0]);
-  add(cabin, box(0.12, 0.48, 1.22), WHITE, [-1.08, 0.86, 0], [0, 0, 0.22]);
-  add(cabin, new THREE.TorusGeometry(0.16, 0.022, 8, 28), ink, [0.46, 0.98, -0.36], [0, Q, 0]);
-  add(cabin, box(0.16, 0.16, 1.3), ink, [0.68, 0.92, 0]);
-
-  // ---------- lataria ----------
-  for (const s of [1, -1]) {
-    const panel = piece([0, 0, s * 0.85], "body");
-    add(panel, body.sidePanel(2.3, 0.74, s), carColor);
-    add(panel, body.sidePanel(-0.46, -2.3, s), carColor);
-    add(panel, body.shoulder(-0.46, -1.95, s), carColor);
-    add(panel, body.cabinSide(-0.95, -1.95, s), carColor);
-    add(panel, body.cabinSide(-0.48, -0.93, s, 0.03), WINDOW);
-    for (const x of body.WHEELS) add(panel, new THREE.TorusGeometry(0.44, 0.02, 6, 30, Math.PI), carColor, [x, body.WHEEL_Y, s * body.sideZ(x, 0.62)]);
-
-    const door = piece([0, 0, s * 1.5], "body");
-    add(door, body.sidePanel(0.72, -0.44, s), carColor);
-    add(door, body.shoulder(0.8, -0.44, s), carColor);
-    add(door, body.cabinSide(0.74, -0.45, s, 0.03), WINDOW);
-    add(door, box(0.17, 0.025, 0.03), WHITE, [-0.26, 0.82, s * (body.sideZ(-0.26, 0.82) + 0.015)]);
-    add(door, new THREE.SphereGeometry(0.085, 14, 10).scale(0.8, 0.7, 1.1), carColor, [0.6, 1.03, s * 0.95]);
+  for (const [x, y, z] of model.wheels) {
+    const s = Math.sign(z);
+    const wheel = piece([0, -0.3, s * 1.05], "wheels");
+    for (const m of model.parts) if (m.piece === "wheel") add(wheel, m.geometry, PAINT[m.color][0], [x, y, z], [0, s > 0 ? Math.PI : 0, 0], paint(m.color));
   }
-
-  const hood = piece([0.35, 1.3, 0], "body");
-  add(hood, body.deck(2.27, 0.82, 0.045), carColor);
-  const roof = piece([0, 1.05, 0], "body");
-  add(roof, body.cabinTop(0.84, 0.14, 0.94), WINDOW);
-  add(roof, body.cabinTop(0.12, -0.78), carColor);
-  add(roof, body.cabinTop(-0.78, -1.95, 1, -0.012), carColor);
-  add(roof, body.cabinTop(-0.86, -1.6, 0.76, 0.01), WINDOW);
-  for (const s of [1, -1]) add(roof, body.roofRail(s), carColor);
-  const trunk = piece([-0.75, 0.8, 0], "body");
-  add(trunk, body.deck(-1.9, -2.28, 0), carColor);
-  add(trunk, body.fascia(-2.3, 0.985, 1.07, 0.93, -0.02), carColor); // aerofólio
-
-  const front = piece([0.75, 0, 0], "body");
-  add(front, body.fascia(2.3, 0.34, 0.79, 1), carColor);
-  add(front, body.fascia(2.3, 0.57, 0.73, 0.88, 0.012), ink);
-  for (const y of [0.61, 0.65, 0.69]) add(front, body.fascia(2.3, y - 0.006, y + 0.006, 0.6, 0.025), WHITE);
-  add(front, body.fascia(2.3, 0.38, 0.47, 0.62, 0.012), ink);
-  add(front, body.fascia(2.3, 0.3, 0.35, 0.98, 0.07), WHITE);
-
-  const rear = piece([-0.95, 0, 0], "body");
-  add(rear, body.fascia(-2.3, 0.34, 1.0, 1), carColor);
-  add(rear, body.fascia(-2.3, 0.76, 0.88, 0.9, 0.012), ink);
-  add(rear, body.fascia(-2.3, 0.8, 0.84, 0.84, 0.025), LAMP);
-  add(rear, body.fascia(-2.3, 0.3, 0.42, 0.7, 0.03), ink);
-  for (const z of [-0.42, 0.42]) add(rear, cyl(0.05, 0.14, 18), WHITE, [-2.24, 0.35, z], [0, 0, Q]);
-
-  // ---------- faróis ----------
-  const lights = piece([1.75, 0.05, 0], "lights");
-  for (const z of [-0.66, 0.66]) {
-    const x = body.endX(2.3, 0.65, z);
-    add(lights, cyl(0.105, 0.08), WHITE, [x, 0.65, z], [0, 0, Q]);
-    add(lights, cyl(0.08, 0.05), LAMP, [x + 0.04, 0.65, z], [0, 0, Q]);
-    add(lights, cyl(0.055, 0.06), LAMP, [body.endX(2.3, 0.65, z * 0.68) + 0.02, 0.65, z * 0.68], [0, 0, Q]);
-  }
-
-  // ---------- rodas e porcas ----------
-  for (const x of body.WHEELS)
-    for (const s of [1, -1]) {
-      const z = s * 0.77;
-      const wheel = piece([0, -0.45, s * 1.05], "wheels");
-      add(wheel, body.tire(), TIRE, [x, body.WHEEL_Y, z], [Q, 0, 0]);
-      add(wheel, cyl(0.2, 0.05, 30), GHOST, [x, body.WHEEL_Y, z + s * 0.02], [Q, 0, 0]); // disco de freio
-      add(wheel, body.rim(), WHITE, [x, body.WHEEL_Y, z + s * 0.09 - 0.025]);
-      const nuts = piece([0, -0.45, s * 1.62], "wheels");
-      for (let i = 0; i < 5; i++) {
-        const a = (i / 5) * Math.PI * 2;
-        add(nuts, cyl(0.016, 0.04, 6), LAMP, [x + Math.cos(a) * 0.055, body.WHEEL_Y + Math.sin(a) * 0.055, z + s * 0.125], [Q, 0, 0]);
-      }
-    }
 
   // ---------- objetos ----------
   const props = {} as Record<PropId, Shape>;
@@ -302,6 +265,8 @@ export function createCarScene(
   let wide = true;
 
   const ghost = new THREE.Color(GHOST);
+  const ghostPaint = new THREE.Color(GHOST_PAINT);
+  const glow = new THREE.Color(PURPLE);
   const tint = new THREE.Color();
   const lerp = THREE.MathUtils.lerp;
 
@@ -315,7 +280,7 @@ export function createCarScene(
       dist: reading.slots || reading.side || reading.low ? v.dist : Math.max(v.dist, 11), // cercado de texto: enquadra de longe
       side: reading.side,
       low: reading.low,
-      y: v.focus ? HEIGHT[v.focus] : 0.8,
+      y: v.focus ? HEIGHT[v.focus] : 0.62,
       focus: v.focus,
     };
   }
@@ -329,9 +294,9 @@ export function createCarScene(
     const max = [-Infinity, -Infinity];
     const grow = 1 + now.explode * 0.35;
     for (const x of [-2.3, 2.3])
-      for (const y of [0, 1.45])
-        for (const z of [-0.9, 0.9]) {
-          corner.set(x * grow, 0.72 + (y - 0.72) * grow, z * grow).applyMatrix4(stage.matrixWorld).project(camera);
+      for (const y of [0, 1.12])
+        for (const z of [-1.08, 1.08]) {
+          corner.set(x * grow, 0.56 + (y - 0.56) * grow, z * grow).applyMatrix4(stage.matrixWorld).project(camera);
           const p = [((corner.x + 1) / 2) * width, ((1 - corner.y) / 2) * height];
           for (const i of [0, 1]) {
             min[i] = Math.min(min[i], p[i]);
@@ -443,7 +408,18 @@ export function createCarScene(
       if (!p.shape.group.visible) continue;
       p.group.position.copy(p.offset).multiplyScalar(now.explode);
       const amount = p.shape !== carShape ? 1 : p.part ? lit[p.part] : ghostRest;
-      for (const m of p.materials) m.mat.color.copy(ghost).lerp(tint.set(m.color), amount);
+      const spot = p.part ? lit[p.part] * (1 - ghostRest) : 0; // a peça da seção acende
+      if (p === engine) {
+        // na seção dele, o motor sobe acima do capô e cresce
+        p.group.scale.setScalar(1 + 0.6 * spot);
+        p.group.position.x -= 0.05 * spot;
+        p.group.position.y += 0.95 * spot;
+      }
+      for (const { mat, color } of p.materials) {
+        const metal = mat instanceof THREE.MeshStandardMaterial;
+        mat.color.copy(metal ? ghostPaint : ghost).lerp(tint.set(color), metal ? 0.35 + 0.65 * amount : amount); // fora de foco, ainda dá para saber o que é
+        if (metal && color !== LAMP) mat.emissive.copy(glow).multiplyScalar(spot * 0.5);
+      }
     }
     const angle = now.yaw + (opts.reducedMotion ? 0 : Math.sin(t / 1700) * 0.14);
     stage.rotation.y = angle;
@@ -458,10 +434,11 @@ export function createCarScene(
     camera.position.set(0, midY + Math.sin(now.pitch) * dist, Math.cos(now.pitch) * dist);
     camera.lookAt(0, midY, 0);
     const shiftX = wide ? -0.22 * now.side * room : 0;
-    const shiftY = wide ? -now.low * height : 0;
+    const shiftY = wide ? -now.low * height : height * 0.27; // no celular, no alto da tela
     camera.setViewOffset(width, height, shiftX, shiftY, width, height);
     camera.updateMatrixWorld();
     for (const shape of shapes) if (shape !== carShape && shape.group.visible) place(shape, angle, dist);
+    u.middle.value = dist;
     u.scroll.value += (window.scrollY - u.scroll.value) * k;
     u.glitch.value = opts.reducedMotion ? 0 : 1 - Math.abs(2 * active[0].presence - 1);
     u.tick.value = Math.floor(t / 60) % 997;
@@ -534,6 +511,7 @@ export function createCarScene(
     dispose() {
       cancelAnimationFrame(raf);
       observer.disconnect();
+      studio.dispose();
       ascii.dispose();
       canvas.removeEventListener("pointerdown", onDown);
       canvas.removeEventListener("pointermove", onMove);

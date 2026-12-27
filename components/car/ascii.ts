@@ -3,7 +3,7 @@ import * as THREE from "three";
 // Desenha a cena em uma textura e a reimprime como caracteres.
 
 const RAMP = " .,:;-=+*x%#@"; // do vazio ao cheio
-const CHARS = RAMP + "01"; // os bits do fundo de Formação
+const CHARS = RAMP + "01" + "|/-\\"; // os bits do fundo de Formação e os traços do contorno
 
 function atlas() {
   const c = document.createElement("canvas");
@@ -24,13 +24,17 @@ function atlas() {
 }
 
 const FRAGMENT = /* glsl */ `
-uniform sampler2D scene, glyphs;
+uniform sampler2D scene, depth, glyphs;
 uniform vec2 res, cell;
 uniform vec3 accent;
+uniform float middle; // distância da câmera ao centro do objeto
 uniform float glitch, tick, time, px, scroll, before, after, wipe;
 const float N = ${RAMP.length.toFixed(1)};
 const float CHARS = ${CHARS.length.toFixed(1)};
 float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+
+// Distância até a câmera no meio de uma célula (câmera de 0,1 a 100).
+float far(vec2 id) { return 10.0 / (100.0 - texture2D(depth, (id + 0.5) * cell / res).x * 99.9); }
 
 // Fundo de cada seção: devolve a luz (0 a 1) e o caractere. q em pixels da janela, c a partir do centro.
 vec2 field(float k, vec2 id, vec2 q, vec2 size) {
@@ -95,7 +99,7 @@ void main() {
     s += texture2D(scene, (from + o) * cell / res) * 0.25;
   }
   float top = max(s.r, max(s.g, s.b));
-  float v = pow(top, 0.42);
+  float v = pow(top, 0.5);
   float n = hash(id + 0.5);
   float index = floor(clamp(v, 0.0, 0.999) * N);
   vec3 color = s.rgb / max(top, 0.001) * (0.35 + 0.65 * v);
@@ -111,6 +115,23 @@ void main() {
     color = accent * (0.015 + 0.17 * bg.x + 0.3 * front + 0.2 * glitch * bg.x);
   } else if (hash(id + tick) < glitch * 0.35) {
     index = floor(hash(id * 1.7 + tick) * N);
+  } else {
+    // o que está longe escurece
+    float d = far(from);
+    color *= mix(1.3, 0.3, smoothstep(middle - 2.6, middle + 2.6, d));
+    // salto de profundidade entre células vizinhas = borda de uma peça
+    float l = far(from + vec2(-1.0, 0.0)), r = far(from + vec2(1.0, 0.0));
+    float b = far(from + vec2(0.0, -1.0)), t = far(from + vec2(0.0, 1.0));
+    float gap = 2.7 * middle * cell.y / res.y; // proporcional ao tamanho da célula na cena
+    if (d - min(min(l, r), min(b, t)) > gap + 1.5 * max(0.0, max(max(l, r), max(b, t)) - d)) {
+      index = 0.0; // logo atrás de outra peça: um vão escuro separa as duas
+    } else if (max(max(l, r), max(b, t)) - d > gap + 1.5 * max(0.0, d - min(min(l, r), min(b, t)))) {
+      // na beirada da peça da frente: um traço que acompanha a borda
+      vec2 g = vec2(min(r, d + 1.0) - min(l, d + 1.0), min(t, d + 1.0) - min(b, d + 1.0));
+      float turn = mod(atan(g.y, g.x) / 3.14159 * 4.0 + 8.5, 4.0);
+      index = N + 2.0 + (turn < 1.0 ? 0.0 : turn < 2.0 ? 3.0 : turn < 3.0 ? 2.0 : 1.0);
+      color = mix(color / max(max(color.r, max(color.g, color.b)), 0.001), vec3(1.0), 0.25) * mix(1.0, 0.45, smoothstep(middle - 2.6, middle + 2.6, d));
+    }
   }
   color = mix(color, accent, slip * step(0.5, n) * step(0.25, s.a));
 
@@ -124,9 +145,12 @@ void main() {
 
 export function createAscii(renderer: THREE.WebGLRenderer) {
   const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 });
+  target.depthTexture = new THREE.DepthTexture(1, 1);
   const glyphs = atlas();
   const uniforms = {
     scene: { value: target.texture },
+    depth: { value: target.depthTexture },
+    middle: { value: 10 },
     glyphs: { value: glyphs },
     res: { value: new THREE.Vector2(1, 1) },
     cell: { value: new THREE.Vector2(7, 12) },
@@ -160,7 +184,7 @@ export function createAscii(renderer: THREE.WebGLRenderer) {
       target.setSize(Math.floor(width * dpr), Math.floor(height * dpr));
       uniforms.px.value = dpr;
       uniforms.res.value.set(target.width, target.height);
-      uniforms.cell.value.set((small ? 3.25 : 5) * dpr, (small ? 5.5 : 8.5) * dpr);
+      uniforms.cell.value.set((small ? 3.25 : 4.4) * dpr, (small ? 5.5 : 7.5) * dpr);
     },
     render(scene: THREE.Scene, view: THREE.Camera) {
       renderer.setRenderTarget(target);

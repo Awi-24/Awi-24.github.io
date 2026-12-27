@@ -2,7 +2,7 @@ import * as THREE from "three";
 
 // Objetos em que o carro se transforma. Mesmas primitivas e mesma paleta do carro;
 // cada um cabe em ~3 x 2,8 unidades, centrado em (0, 0.8, 0) e de frente para +z.
-// Só fica em 3D o que se lê melhor assim (omni, network): em ASCII, silhueta e contraste valem mais que volume.
+// Só fica em 3D o que se lê melhor assim (omni, bolt, network): em ASCII, silhueta e contraste valem mais que volume.
 // Um objeto pode devolver uma animação: recebe o tempo e `b`, o quanto a rolagem já o montou (0 a 1).
 
 type V3 = [number, number, number];
@@ -216,24 +216,23 @@ export const PROPS: Record<PropId, (k: Kit) => Anim | void> = {
   },
   // Ford: o parafuso certo entre milhares
   bolt(k) {
-    const draw = pen(k);
-    draw(rect(0.66, 2.5), k.white, 0, 0.45);
-    for (let i = 0; i < 9; i++) draw(stroke([[-0.36, -0.06], [0.36, 0.06]], 0.07), HOLE, 0, 0.62 - i * 0.17);
-    draw(poly([[-0.62, 0.32], [0.62, 0.32], [0.8, 0.16], [0.8, -0.3], [-0.8, -0.3], [-0.8, 0.16]]), k.car, 0, 1.98);
-    for (const x of [-0.36, 0.36]) draw(rect(0.06, 0.62), HOLE, x, 1.98);
-    draw(rounded(2, 0.17, 0.08), k.lamp, 0, 1.56);
-    const nut = [draw(rect(1.7, 0.66), HOLE, 0, 0.66), draw(rounded(1.6, 0.52, 0.1), k.car, 0, 0.66)];
-    const facets = [0, 1, 2].map(() => draw(rect(0.06, 0.52), HOLE, 0, 0.66));
+    // prisma sextavado em pé; com `hole`, vira porca
+    const hex = (r: number, h: number, hole = 0) => {
+      const outline = poly(Array.from({ length: 6 }, (_, i): P => [Math.cos((i * Math.PI) / 3) * r, Math.sin((i * Math.PI) / 3) * r]));
+      if (hole) outline.holes.push(disc(hole));
+      return new THREE.ExtrudeGeometry(outline, { depth: h - 0.12, bevelSize: 0.06, bevelThickness: 0.06, bevelSegments: 1, curveSegments: 20 }).translate(0, 0, 0.06 - h / 2).rotateX(Q);
+    };
+    k.add(hex(0.84, 0.6), k.car, [0, 2.0, 0]);
+    k.add(cyl(1.02, 0.12, 36), k.lamp, [0, 1.62, 0]);
+    k.add(cyl(0.38, 2.4), k.steel, [0, 0.4, 0]);
+    for (let i = 0; i < 8; i++) k.add(new THREE.TorusGeometry(0.4, 0.07, 6, 28), k.white, [0, 0.62 - i * 0.19, 0], [Q + 0.08, 0, 0]);
+    const nut = k.add(hex(0.84, 0.5, 0.48), k.car, [0, 0.65, 0]);
     k.group.rotation.z = -0.42;
     k.group.position.set(-0.3, 0.12, 0);
     return (t, b) => {
       const climb = step(b, 0.35, 1); // a porca sobe pela rosca, girando
-      const y = -1.15 * (1 - climb);
-      nut.forEach((m) => shift(m, 0, y));
-      facets.forEach((m, i) => {
-        const a = ((climb * 5 + t * 0.12 + i / 3) % 1) * Math.PI;
-        shift(m, -Math.cos(a) * 0.78, y);
-      });
+      shift(nut, 0, -1.1 * (1 - climb));
+      turn(nut, 0, climb * 9 + t * 0.4, 0);
     };
   },
   // Pesquisa: robô submarino iluminando um duto que vaza

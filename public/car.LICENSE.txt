@@ -1,0 +1,4 @@
+car.bin is adapted from "Car Concept", created by Eric Chadwick of Darmstadt Graphics Group GmbH, 2024, for the Khronos Group.
+Source: https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept
+License: CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+Changes: geometry simplified, parts regrouped, some parts, logos and textures removed, materials replaced.
