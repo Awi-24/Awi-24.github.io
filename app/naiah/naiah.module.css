@@ -1,67 +1,10 @@
-.phone {
-  --w: calc(var(--h) * 0.462);
-  --r: calc(var(--w) * 0.105);
-  --depth: calc(var(--w) * 0.075);
-  position: absolute;
-  width: var(--w);
-  height: var(--h);
-  transform-style: preserve-3d;
-  will-change: transform;
-}
-.slice, .front, .back { position: absolute; inset: 0; border-radius: var(--r); }
-.slice { background: #2b2721; }
-.slice:nth-child(1), .slice:nth-child(9) { background: #4a443a; }
-.front, .back { backface-visibility: hidden; }
-.front {
-  transform: translateZ(calc(var(--depth) / 2 + 0.6px));
-  background: #0c0b09;
-  padding: calc(var(--w) * 0.024);
-}
-.screen {
-  position: relative;
-  width: 100%;
-  height: 100%;
-  overflow: hidden;
-  border-radius: calc(var(--r) * 0.8);
-  background: #f7f2ea;
-}
-.screen > * { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: top; }
-.screen::after {
-  content: "";
-  position: absolute;
-  top: calc(var(--w) * 0.028);
-  left: 50%;
-  width: calc(var(--w) * 0.045);
-  aspect-ratio: 1;
-  border-radius: 50%;
-  translate: -50% 0;
-  background: #0c0b09;
-}
-.back {
-  transform: translateZ(calc(var(--depth) / -2 - 0.6px)) rotateY(180deg);
-  background: #e8899c;
-  display: grid;
-  place-items: center;
-}
-.moon { width: 44%; aspect-ratio: 1; background: #2a1319; mask: url(/naiah/moon.png) center / contain no-repeat; }
-.cameras {
-  position: absolute;
-  top: 5%;
-  left: 9%;
-  display: grid;
-  gap: calc(var(--w) * 0.03);
-  padding: calc(var(--w) * 0.035);
-  border-radius: calc(var(--w) * 0.12);
-  background: #d5758a;
-}
-.cameras i { width: calc(var(--w) * 0.14); aspect-ratio: 1; border-radius: 50%; background: #16130f; border: calc(var(--w) * 0.018) solid #3a2229; }
-
-.scene { perspective: 1500px; --h: min(50svh, 460px); }
-@media (min-width: 768px) { .scene { --h: min(80svh, 780px); } }
+/* Barra de rolagem invisível só nesta página; rolar continua funcionando normalmente. */
+html:has(.page) { scrollbar-width: none; }
+html:has(.page)::-webkit-scrollbar { display: none; }
 
 .dots { background-image: radial-gradient(var(--dot) 1.4px, transparent 1.6px); background-size: 26px 26px; }
 
-/* Vaga-lumes do Pântano e estrelas da Supernova */
+/* Vaga-lumes do Pântano e brasas da Supernova */
 .mote { position: absolute; border-radius: 50%; animation: float var(--t) ease-in-out infinite alternate; }
 @keyframes float {
   from { transform: translate(0, 0); opacity: 0.15; }
@@ -69,3 +12,34 @@
   to { transform: translate(var(--dx), var(--dy)); opacity: 0.25; }
 }
 @media (prefers-reduced-motion: reduce) { .mote { animation: none; opacity: 0.6; } }
+
+/* Desenhos que se montam com a rolagem (só CSS). Sem suporte ou com movimento reduzido, já aparecem prontos. */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .scene { view-timeline: --scene block; }
+    .draw, .pop, .fade, .rise, .widen, .icon > * {
+      --from: calc(35% + var(--k, 0) * 60%);
+      animation: linear both;
+      animation-timeline: --scene;
+      animation-range: entry var(--from) entry calc(var(--from) + 45%);
+    }
+    .pop, .rise, .widen { transform-box: fill-box; transform-origin: center; }
+    .rise { transform-origin: bottom; }
+    .widen { transform-origin: 54% 50%; }
+    .draw { stroke-dasharray: 1 2; animation-name: draw; }
+    .pop { animation-name: pop; }
+    .fade { animation-name: fade; }
+    .rise { animation-name: rise; }
+    .widen { animation-name: widen; }
+    .icon > * { stroke-dasharray: 64 70; animation-name: trace; }
+    .icon > :nth-child(2) { --k: 0.2; }
+    .icon > :nth-child(3) { --k: 0.35; }
+    .icon > :nth-child(n + 4) { --k: 0.5; }
+  }
+}
+@keyframes draw { from { stroke-dashoffset: 1.02; } to { stroke-dashoffset: 0; } }
+@keyframes trace { from { stroke-dashoffset: 66; } to { stroke-dashoffset: 0; } }
+@keyframes pop { from { transform: scale(0); } 70% { transform: scale(1.2); } to { transform: none; } }
+@keyframes fade { from { opacity: 0; } }
+@keyframes rise { from { transform: scaleY(0); } to { transform: none; } }
+@keyframes widen { from { transform: scaleX(0); } to { transform: none; } }
