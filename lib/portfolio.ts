@@ -138,7 +138,7 @@ export const PROJECTS: ({ name: string; text: T; page?: string; repo?: string; i
     name: "Eddie",
     icon: "/eddie-logo.png",
     light: true,
-    page: "/ez-down",
+    page: "/eddie",
     repo: `${GITHUB}/eddie`,
     note: { pt: "Antes, ez.down", en: "Formerly ez.down" },
     text: {
