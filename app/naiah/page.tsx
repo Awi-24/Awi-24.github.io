@@ -5,6 +5,8 @@ import { useEffect, useRef, useState } from "react"
 import { Roboto } from "next/font/google"
 import { motion, useMotionValueEvent, useReducedMotion, useScroll, useTransform, type MotionValue } from "framer-motion"
 import { useLanguage, LangToggle } from "@/lib/i18n"
+import { BellMinus, EyeOff, FileKey, LockKeyhole, UserX, WifiOff } from "lucide-react"
+import { Studies } from "./studies"
 import s from "./naiah.module.css"
 
 const roboto = Roboto({ subsets: ["latin"], weight: ["400", "500", "800"] })
@@ -46,7 +48,7 @@ const COPY = {
     ],
     policy: "Ler a política de privacidade",
     scienceTitle: "De onde vêm as contas",
-    science: "As previsões partem de estudos publicados sobre ciclos e fertilidade e se ajustam aos seus registros, dentro do celular. O app explica o cálculo e lista as fontes, como Wilcox (1995, 2000), Arévalo (2002) e Bull (2019).",
+    science: "As previsões partem de estudos publicados sobre ciclos e fertilidade e se ajustam aos seus registros, dentro do celular. Estas são as fontes, e o app também explica cada uma.",
     price: "Pagamento único. Sem assinatura.",
     disclaimer: "O Naiah é um app de registro e estimativa. Não é método contraceptivo, dispositivo médico nem diagnóstico. As telas mostram dados fictícios.",
   },
@@ -74,7 +76,7 @@ const COPY = {
     ],
     policy: "Read the privacy policy (in Portuguese)",
     scienceTitle: "Where the math comes from",
-    science: "Forecasts start from published studies on cycles and fertility and adapt to your records, on the phone. The app explains the calculation and lists its sources, such as Wilcox (1995, 2000), Arévalo (2002) and Bull (2019).",
+    science: "Forecasts start from published studies on cycles and fertility and adapt to your records, on the phone. These are the sources, and the app explains each one too.",
     price: "One-time payment. No subscription.",
     disclaimer: "Naiah is a logging and estimation app. It is not a contraceptive method, a medical device or a diagnosis. Screens show made-up data.",
   },
@@ -115,6 +117,8 @@ const PLACE = [
   "md:items-center md:justify-start md:pt-28 md:text-center",
 ]
 const SPLIT = 2
+// Na ordem de COPY.privacy
+const PRIVACY_ICONS = [WifiOff, UserX, LockKeyhole, EyeOff, BellMinus, FileKey]
 
 function Chapter({ p, i, active, title, text, children }: { p: MotionValue<number>; i: number; active: boolean; title: string; text: string; children?: React.ReactNode }) {
   const stops = [i - 0.4, i - 0.2, i + 0.2, i + 0.4]
@@ -242,19 +246,26 @@ export default function NaiahPage() {
             <p className="mt-4 text-lg text-[var(--muted)]">{t.privacyLead}</p>
           </div>
           <dl className="mt-14 grid gap-x-10 md:grid-cols-2 lg:grid-cols-3">
-            {t.privacy.map(([name, text]) => (
-              <div key={name} className="border-t border-[var(--line)] py-6">
+            {t.privacy.map(([name, text], i) => {
+              const Icon = PRIVACY_ICONS[i]
+              return (
+              <div key={name} className="border-t border-[var(--line)] py-7">
+                <Icon className="mb-4 size-9 text-[var(--accent)]" strokeWidth={1.75} aria-hidden />
                 <dt className="text-xl font-extrabold">{name}</dt>
                 <dd className="mt-2 max-w-[52ch] leading-relaxed text-[var(--muted)]">{text}</dd>
               </div>
-            ))}
+              )
+            })}
           </dl>
           <a href="/naiah-privacidade/" className="mt-6 block w-fit py-2 md:mx-auto font-extrabold text-[var(--accent)] underline underline-offset-4">{t.policy}</a>
         </section>
 
-        <section className="mx-auto grid max-w-6xl gap-6 border-t border-[var(--line)] px-5 py-20 md:grid-cols-[1fr_1.3fr] md:gap-14 md:py-28">
-          <h2 className="text-4xl font-extrabold leading-tight tracking-tight md:text-right">{t.scienceTitle}</h2>
-          <p className="max-w-[60ch] text-lg leading-relaxed text-[var(--muted)]">{t.science}</p>
+        <section className="mx-auto max-w-6xl border-t border-[var(--line)] px-5 py-20 md:py-28">
+          <div className="md:text-center">
+            <h2 className="mx-auto max-w-[18ch] text-4xl font-extrabold leading-tight tracking-tight md:text-6xl">{t.scienceTitle}</h2>
+            <p className="mx-auto mt-4 max-w-[60ch] text-lg leading-relaxed text-[var(--muted)]">{t.science}</p>
+          </div>
+          <Studies lang={lang} />
         </section>
       </main>
 
