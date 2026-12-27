@@ -1,22 +1,12 @@
-<svg width="180" height="180" viewBox="0 0 180 180" fill="none" xmlns="http://www.w3.org/2000/svg">
-  <style>
-    @media (prefers-color-scheme: light) {
-      .background { fill: black; }
-      .foreground { fill: #00ffff; }
-    }
-    @media (prefers-color-scheme: dark) {
-      .background { fill: #0a0a0f; }
-      .foreground { fill: #00ffff; }
-    }
-  </style>
-  <rect class="background" width="180" height="180" rx="37" />
-  <text
-    x="90"
-    y="125"
-    font-family="monospace, sans-serif"
-    font-size="110"
-    font-weight="bold"
-    text-anchor="middle"
-    class="foreground"
-  >A</text>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 64 64">
+  <defs>
+    <path id="a" fill-rule="evenodd" d="M23 10h18l19 44H44l-3-8H23l-3 8H4zM32 21l-5 14h10z"/>
+    <clipPath id="top"><path d="M0 0h64v28H0z"/></clipPath>
+    <clipPath id="cut"><path d="M-9 28h82v12H-9z"/></clipPath>
+    <clipPath id="base"><path d="M0 40h64v24H0z"/></clipPath>
+  </defs>
+  <rect width="64" height="64" rx="12"/>
+  <use xlink:href="#a" fill="#fff" clip-path="url(#top)"/>
+  <g transform="translate(7)"><use xlink:href="#a" fill="#a566ff" clip-path="url(#cut)"/></g>
+  <use xlink:href="#a" fill="#fff" clip-path="url(#base)"/>
 </svg>
