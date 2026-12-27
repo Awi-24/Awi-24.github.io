@@ -5,7 +5,6 @@ import { useEffect, useRef, useState } from "react"
 import { Roboto } from "next/font/google"
 import { motion, useMotionValueEvent, useReducedMotion, useScroll, useTransform, type MotionValue } from "framer-motion"
 import { useLanguage, LangToggle } from "@/lib/i18n"
-import { Phone } from "./phone"
 import s from "./naiah.module.css"
 
 const roboto = Roboto({ subsets: ["latin"], weight: ["400", "500", "800"] })
@@ -32,7 +31,7 @@ const COPY = {
       ["O mês inteiro numa olhada.", "O que você registrou, o que vem por aí e os dias férteis prováveis, tudo no mesmo calendário."],
       ["Previsão que admite a dúvida.", "Em vez de cravar uma data, o app mostra a chance de cada dia e a margem de erro. A cada ciclo, aprende mais do seu padrão."],
       ["Como você está hoje?", "Registre humor e sintomas em um toque e descubra o que costuma aparecer em cada fase."],
-      ["Ninguém espia. Nem a gente.", "O app é feito sem permissão de internet. Tudo fica criptografado no seu celular, e você pode trancar com digital, rosto ou PIN."],
+      ["Ninguém espia.\nNem a gente.", "O app é feito sem permissão de internet. Tudo fica criptografado no seu celular, e você pode trancar com digital, rosto ou PIN."],
       ["Trocou de celular? Leve com você.", "Seus registros passam da tela de um para a câmera do outro, em QR codes criptografados. Sem cabo e sem subir nada."],
     ],
     privacyTitle: "Privacidade que dá para conferir",
@@ -48,7 +47,6 @@ const COPY = {
     policy: "Ler a política de privacidade",
     scienceTitle: "De onde vêm as contas",
     science: "As previsões partem de estudos publicados sobre ciclos e fertilidade e se ajustam aos seus registros, dentro do celular. O app explica o cálculo e lista as fontes, como Wilcox (1995, 2000), Arévalo (2002) e Bull (2019).",
-    videoTitle: "Veja em 26 segundos",
     price: "Pagamento único. Sem assinatura.",
     disclaimer: "O Naiah é um app de registro e estimativa. Não é método contraceptivo, dispositivo médico nem diagnóstico. As telas mostram dados fictícios.",
   },
@@ -61,7 +59,7 @@ const COPY = {
       ["The whole month at a glance.", "What you logged, what is coming and the likely fertile days, all in one calendar."],
       ["Forecasts that admit doubt.", "Instead of promising a date, the app shows each day's chance and the margin of error. It learns more of your pattern with every cycle."],
       ["How are you today?", "Log mood and symptoms in one tap and find out what tends to show up in each phase."],
-      ["Nobody peeks. Not even us.", "The app is built without internet permission. Everything stays encrypted on your phone, and you can lock it with fingerprint, face or PIN."],
+      ["Nobody peeks.\nNot even us.", "The app is built without internet permission. Everything stays encrypted on your phone, and you can lock it with fingerprint, face or PIN."],
       ["New phone? Take it with you.", "Your records go from one screen to the other phone's camera, as encrypted QR codes. No cable and nothing uploaded."],
     ],
     privacyTitle: "Privacy you can check",
@@ -77,17 +75,10 @@ const COPY = {
     policy: "Read the privacy policy (in Portuguese)",
     scienceTitle: "Where the math comes from",
     science: "Forecasts start from published studies on cycles and fertility and adapt to your records, on the phone. The app explains the calculation and lists its sources, such as Wilcox (1995, 2000), Arévalo (2002) and Bull (2019).",
-    videoTitle: "See it in 26 seconds",
     price: "One-time payment. No subscription.",
     disclaimer: "Naiah is a logging and estimation app. It is not a contraceptive method, a medical device or a diagnosis. Screens show made-up data.",
   },
 }
-
-// Pose do aparelho na entrada e na saída de cada capítulo: gira devagar enquanto se lê e vira de vez na troca.
-const STOPS = CHAPTERS.flatMap((_, i) => [i - 0.25, i + 0.25])
-const ROT_Y = [-26, -18, 16, 26, -14, -24, 14, 26, 196, 208, 336, 342]
-const ROT_X = [10, 6, 4, 8, 14, 8, 2, 8, 6, 2, 6, 4]
-const ROT_Z = [3, 1, -2, 0, 3, 1, -3, 0, -6, -4, 0, 0]
 
 /** 0 antes do capítulo i e 1 depois: a camada nova cobre a anterior. */
 const useReveal = (p: MotionValue<number>, i: number) => useTransform(p, [i - 0.58, i - 0.42], [0, 1])
@@ -114,72 +105,68 @@ function Motes({ color }: { color: string }) {
   ))
 }
 
-function Shot({ p, i, src }: { p: MotionValue<number>; i: number; src: string }) {
-  const opacity = useReveal(p, i)
-  return <motion.img src={src} alt="" style={{ opacity }} />
-}
+// Onde o texto de cada trecho fica em telas largas: ele troca de lado com o celular (poses em phones.ts).
+const PLACE = [
+  "md:items-start md:justify-center",
+  "md:items-end md:justify-center",
+  "",
+  "md:items-start md:justify-end md:pb-36",
+  "md:items-end md:justify-start md:pt-40",
+  "md:items-center md:justify-start md:pt-28 md:text-center",
+]
+const SPLIT = 2
 
-const QR = 25
-/** Desenho ilustrativo no formato de um QR code; não contém dado nenhum. */
-function qrPath(seed: number) {
-  const finder = (x: number, y: number) => {
-    for (const [fx, fy] of [[0, 0], [QR - 7, 0], [0, QR - 7]]) {
-      const dx = x - fx, dy = y - fy
-      if (dx >= -1 && dx <= 7 && dy >= -1 && dy <= 7) {
-        const ring = Math.max(Math.abs(dx - 3), Math.abs(dy - 3))
-        return ring === 3 || ring <= 1 ? 1 : 0
-      }
-    }
-    return -1
-  }
-  let d = ""
-  let v = seed * 7919 + 17
-  for (let y = 0; y < QR; y++) for (let x = 0; x < QR; x++) {
-    v = (v * 1103515245 + 12345) % 2147483648
-    const f = finder(x, y)
-    if (f === 1 || (f === -1 && v / 2147483648 > 0.52)) d += `M${x} ${y}h1v1h-1z`
-  }
-  return d
-}
-const QR_FRAMES = [1, 2, 3, 4, 5, 6].map(qrPath)
-
-function QrScreen({ p, run }: { p: MotionValue<number>; run: boolean }) {
-  const opacity = useReveal(p, LAST)
-  const [frame, setFrame] = useState(0)
-  useEffect(() => {
-    if (!run) return
-    const id = setInterval(() => setFrame((f) => (f + 1) % QR_FRAMES.length), 350)
-    return () => clearInterval(id)
-  }, [run])
+function Chapter({ p, i, active, title, text, children }: { p: MotionValue<number>; i: number; active: boolean; title: string; text: string; children?: React.ReactNode }) {
+  const stops = [i - 0.4, i - 0.2, i + 0.2, i + 0.4]
+  const opacity = useTransform(p, stops, [i === 0 ? 1 : 0, 1, 1, i === LAST ? 1 : 0])
+  const y = useTransform(p, stops, [i === 0 ? 0 : 60, 0, 0, i === LAST ? 0 : -60])
+  const Title = i === 0 ? "h1" : "h2"
+  const head = <Title className="max-w-[13ch] text-[2.1rem] whitespace-pre-line font-extrabold leading-[1.04] tracking-tight md:text-5xl lg:text-7xl" style={{ textWrap: "balance" }}>{title}</Title>
+  const body = <p className="mt-3 max-w-[40ch] text-[15px] leading-relaxed text-[var(--muted)] md:mt-6 md:text-lg">{text}</p>
   return (
-    <motion.div style={{ opacity, background: DIARIO.bg, display: "grid", placeItems: "center" }}>
-      <svg viewBox={`-2 -2 ${QR + 4} ${QR + 4}`} width="86%" shapeRendering="crispEdges">
-        <rect x={-2} y={-2} width={QR + 4} height={QR + 4} fill="#fff" />
-        <path d={QR_FRAMES[frame]} fill={DIARIO.ink} />
-      </svg>
+    <motion.div className="absolute inset-x-5 bottom-20 top-[62svh] md:inset-y-0" style={{ opacity, y, pointerEvents: active ? "auto" : "none" }}>
+      {i === SPLIT ? (
+        <div className="flex h-full flex-col md:flex-row md:justify-between">
+          <div className="md:w-[30%] md:pt-[26svh]">{head}</div>
+          <div className="md:flex md:w-[27%] md:items-end md:pb-[24svh]">{body}</div>
+        </div>
+      ) : (
+        <div className={`flex h-full flex-col ${PLACE[i]}`}>
+          <div className={i === LAST ? "md:[&>*]:mx-auto md:[&>h2]:max-w-[20ch] md:[&>h2]:text-5xl" : "md:max-w-[44%]"}>{head}{body}{children}</div>
+        </div>
+      )}
     </motion.div>
   )
 }
 
-function Chapter({ p, i, active, title, text, children }: { p: MotionValue<number>; i: number; active: boolean; title: string; text: string; children?: React.ReactNode }) {
-  const opacity = useTransform(p, [i - 0.42, i - 0.24, i + 0.24, i + 0.42], [i === 0 ? 1 : 0, 1, 1, i === LAST ? 1 : 0])
-  const y = useTransform(p, [i - 0.42, i - 0.24, i + 0.24, i + 0.42], [28, 0, 0, -28])
-  const Title = i === 0 ? "h1" : "h2"
+/** Palco 3D. O three.js só é baixado no navegador; sem WebGL, sobra a captura da tela inicial. */
+function Stage({ p, still }: { p: MotionValue<number>; still: boolean }) {
+  const canvas = useRef<HTMLCanvasElement>(null)
+  const [state, setState] = useState<"loading" | "ready" | "failed">("loading")
+  useEffect(() => {
+    let stop: (() => void) | undefined
+    let gone = false
+    import("./phones")
+      .then(({ mountPhones }) => {
+        if (gone || !canvas.current) return
+        stop = mountPhones(canvas.current, () => p.get(), still)
+        setState("ready")
+      })
+      .catch(() => setState("failed"))
+    return () => { gone = true; stop?.() }
+  }, [p, still])
   return (
-    <motion.div className="absolute inset-x-0 top-0 md:top-1/2 md:-translate-y-1/2" style={{ opacity, pointerEvents: active ? "auto" : "none" }}>
-      <motion.div style={{ y }}>
-        <Title className="max-w-[12ch] text-[2.1rem] font-extrabold leading-[1.04] tracking-tight md:text-6xl lg:text-7xl" style={{ textWrap: "balance" }}>{title}</Title>
-        <p className="mt-3 max-w-[44ch] text-[15px] leading-relaxed text-[var(--muted)] md:mt-6 md:text-lg">{text}</p>
-        {children}
-      </motion.div>
-    </motion.div>
+    <div className="pointer-events-none absolute inset-0" aria-hidden>
+      <canvas ref={canvas} className="h-full w-full transition-opacity duration-700" style={{ opacity: state === "ready" ? 1 : 0 }} />
+      {state === "failed" && <img src="/naiah/home.webp" alt="" className="absolute left-1/2 top-[8svh] h-[50svh] -translate-x-1/2 rounded-3xl border-4 border-black md:left-3/4 md:top-[12svh] md:h-[76svh]" />}
+    </div>
   )
 }
 
 export default function NaiahPage() {
   const { lang } = useLanguage()
   const t = COPY[lang]
-  const still = useReducedMotion()
+  const still = useReducedMotion() ?? false
   const track = useRef<HTMLDivElement>(null)
   const { scrollYProgress } = useScroll({ target: track, offset: ["start start", "end end"] })
   const p = useTransform(scrollYProgress, (v) => v * LAST)
@@ -193,15 +180,6 @@ export default function NaiahPage() {
     "--accent": useThemeColor(p, "accent"),
     "--line": useThemeColor(p, "line"),
   }
-  // Com movimento reduzido, o aparelho fica parado e só as telas trocam.
-  const rotateY = useTransform(p, STOPS, still ? ROT_Y.map(() => -14) : ROT_Y)
-  const rotateX = useTransform(p, STOPS, still ? ROT_X.map(() => 4) : ROT_X)
-  const rotateZ = useTransform(p, STOPS, still ? ROT_Z.map(() => 0) : ROT_Z)
-  const x = useTransform(p, [LAST - 0.6, LAST - 0.2], ["0%", "-41%"])
-  const scale = useTransform(p, [LAST - 0.6, LAST - 0.2], [1, 0.62])
-  const otherX = useTransform(p, [LAST - 0.6, LAST - 0.2], ["200%", "41%"])
-  const otherOpacity = useTransform(p, [LAST - 0.6, LAST - 0.45], [0, 1])
-
   function goTo(i: number) {
     const el = track.current
     if (!el) return
@@ -210,8 +188,8 @@ export default function NaiahPage() {
   }
 
   return (
-    <motion.div className={`${roboto.className} bg-[var(--bg)] text-[var(--ink)]`} style={vars as never}>
-      <div ref={track} style={{ height: `${LAST * 115 + 100}svh` }}>
+    <motion.div className={`${s.page} ${roboto.className} bg-[var(--bg)] text-[var(--ink)]`} style={vars as never}>
+      <div ref={track} style={{ height: `${LAST * 150 + 100}svh` }}>
         <div className="sticky top-0 h-svh overflow-hidden">
           <div className={`absolute inset-0 ${s.dots}`} style={{ "--dot": "#E4DCCD" } as React.CSSProperties} aria-hidden />
           <Layer p={p} i={1} style={{ background: "linear-gradient(#0D1F0F, #244A22 70%, #3A6A2C)" }}><Motes color="#FFE98A" /></Layer>
@@ -231,29 +209,19 @@ export default function NaiahPage() {
             </span>
           </header>
 
-          <div className="relative mx-auto grid h-full max-w-6xl grid-rows-[1fr_auto] px-5 pt-16 md:grid-cols-[1.1fr_1fr] md:grid-rows-1 md:pt-0">
-            <div className={`${s.scene} relative flex items-center justify-center md:order-2`}>
-              <Phone style={{ rotateX, rotateY, rotateZ, x, scale }}>
-                <video src="/naiah/home.mp4" poster="/naiah/home.webp" autoPlay={!still} muted loop playsInline preload="auto" />
-                <Shot p={p} i={1} src="/naiah/swamp.webp" />
-                <Shot p={p} i={2} src="/naiah/supernova.webp" />
-                <Shot p={p} i={3} src="/naiah/pink.webp" />
-                <QrScreen p={p} run={active === LAST && !still} />
-              </Phone>
-              <Phone style={{ rotateX: 4, rotateY: 206, rotateZ: 0, x: otherX, scale: 0.62, opacity: otherOpacity }} />
-            </div>
+          <Stage p={p} still={still} />
 
-            <div className="relative z-10 h-[38svh] md:h-full">
-              {t.chapters.map(([title, text], i) => (
-                <Chapter key={i} p={p} i={i} active={active === i} title={title} text={text}>
-                  {i === 0 && <p className="mt-4 font-extrabold text-[var(--accent)] md:mt-8 md:text-lg">{t.soon}</p>}
-                </Chapter>
-              ))}
-              <nav className="absolute bottom-4 left-0 flex items-center gap-1 md:bottom-8" aria-label={t.theme}>
+          <div className="relative z-10 mx-auto h-full max-w-6xl">
+            {t.chapters.map(([title, text], i) => (
+              <Chapter key={i} p={p} i={i} active={active === i} title={title} text={text}>
+                {i === 0 && <p className="mt-4 font-extrabold text-[var(--accent)] md:mt-8 md:text-lg">{t.soon}</p>}
+              </Chapter>
+            ))}
+              <nav className="absolute inset-x-0 bottom-3 flex items-center justify-center gap-1 md:bottom-6" aria-label={t.theme}>
                 {CHAPTERS.slice(0, LAST).map((c, i) => {
                   const on = i === active || (i === 0 && active === LAST)
                   return (
-                    <button key={i} onClick={() => goTo(i)} aria-label={`${t.theme} ${c.theme[lang]}`} aria-current={on} className="grid size-11 cursor-pointer place-items-center rounded-full first:-ml-2">
+                    <button key={i} onClick={() => goTo(i)} aria-label={`${t.theme} ${c.theme[lang]}`} aria-current={on} className="grid size-11 cursor-pointer place-items-center rounded-full">
                       <span
                         className="block size-6 rounded-full border-2 transition-transform"
                         style={{ background: `linear-gradient(135deg, ${c.bg} 50%, ${c.accent} 50%)`, borderColor: on ? "var(--ink)" : "var(--line)", transform: on ? "scale(1.25)" : undefined }}
@@ -263,16 +231,17 @@ export default function NaiahPage() {
                 })}
                 <span className="ml-2 text-sm font-medium leading-tight">{t.theme} {CHAPTERS[active].theme[lang]}</span>
               </nav>
-            </div>
           </div>
         </div>
       </div>
 
       <main className="relative border-t border-[var(--line)]">
         <section className="mx-auto max-w-6xl px-5 py-20 md:py-28">
-          <h2 className="max-w-[16ch] text-4xl font-extrabold leading-tight tracking-tight md:text-5xl">{t.privacyTitle}</h2>
-          <p className="mt-4 max-w-[50ch] text-lg text-[var(--muted)]">{t.privacyLead}</p>
-          <dl className="mt-12 grid gap-x-14 md:grid-cols-2">
+          <div className="md:text-center">
+            <h2 className="mx-auto max-w-[18ch] text-4xl font-extrabold leading-tight tracking-tight md:text-6xl">{t.privacyTitle}</h2>
+            <p className="mt-4 text-lg text-[var(--muted)]">{t.privacyLead}</p>
+          </div>
+          <dl className="mt-14 grid gap-x-10 md:grid-cols-2 lg:grid-cols-3">
             {t.privacy.map(([name, text]) => (
               <div key={name} className="border-t border-[var(--line)] py-6">
                 <dt className="text-xl font-extrabold">{name}</dt>
@@ -280,25 +249,19 @@ export default function NaiahPage() {
               </div>
             ))}
           </dl>
-          <a href="/naiah-privacidade/" className="mt-6 inline-block py-2 font-extrabold text-[var(--accent)] underline underline-offset-4">{t.policy}</a>
+          <a href="/naiah-privacidade/" className="mt-6 block w-fit py-2 md:mx-auto font-extrabold text-[var(--accent)] underline underline-offset-4">{t.policy}</a>
         </section>
 
-        <section className="border-y border-[var(--line)] bg-[#FCFAF5]">
-          <div className="mx-auto grid max-w-6xl items-center gap-12 px-5 py-20 md:grid-cols-2 md:py-28">
-            <div>
-              <h2 className="text-4xl font-extrabold leading-tight tracking-tight">{t.videoTitle}</h2>
-              <p className="mt-4 text-lg text-[var(--muted)]">{t.price}</p>
-              <h3 className="mt-14 text-xl font-extrabold">{t.scienceTitle}</h3>
-              <p className="mt-3 max-w-[52ch] leading-relaxed text-[var(--muted)]">{t.science}</p>
-            </div>
-            <video className="mx-auto w-full max-w-md rounded-3xl border-2 border-[var(--ink)]" src="/naiah/video.mp4" poster="/naiah/video.webp" controls muted playsInline preload="none" width={864} height={1080} />
-          </div>
+        <section className="mx-auto grid max-w-6xl gap-6 border-t border-[var(--line)] px-5 py-20 md:grid-cols-[1fr_1.3fr] md:gap-14 md:py-28">
+          <h2 className="text-4xl font-extrabold leading-tight tracking-tight md:text-right">{t.scienceTitle}</h2>
+          <p className="max-w-[60ch] text-lg leading-relaxed text-[var(--muted)]">{t.science}</p>
         </section>
       </main>
 
-      <footer className="mx-auto max-w-6xl px-5 py-12">
+      <footer className="mx-auto max-w-6xl border-t border-[var(--line)] px-5 py-12 md:text-center">
         <p className="text-lg font-extrabold text-[var(--accent)]">{t.soon}</p>
-        <p className="mt-3 max-w-[70ch] text-sm leading-relaxed text-[var(--muted)]">{t.disclaimer}</p>
+        <p className="mt-1">{t.price}</p>
+        <p className="mx-auto mt-3 max-w-[70ch] text-sm leading-relaxed text-[var(--muted)]">{t.disclaimer}</p>
       </footer>
     </motion.div>
   )
