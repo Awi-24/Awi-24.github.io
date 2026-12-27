@@ -15,26 +15,27 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   return (
     <section className="mt-10">
       <h2 className="text-xl font-semibold tracking-tight text-neutral-900">{title}</h2>
-      <div className="mt-3 space-y-3 text-[15px] leading-relaxed text-neutral-700">{children}</div>
+      <div className="mt-3 space-y-3 text-[15px] leading-relaxed text-neutral-800">{children}</div>
     </section>
   )
 }
 
 export default function NaiahPrivacidade() {
   return (
+    <div className="min-h-svh bg-[#f7f2ea] [color-scheme:light]">
     <main className="mx-auto max-w-2xl px-5 py-14 md:py-20">
-      <p className="font-mono text-xs uppercase tracking-widest text-neutral-500">
+      <p className="font-mono text-xs uppercase tracking-widest text-neutral-600">
         Naiah · Política de Privacidade
       </p>
       <h1 className="mt-3 text-3xl font-bold tracking-tight text-neutral-900 md:text-4xl">
         Seus dados não saem do seu celular.
       </h1>
-      <p className="mt-4 text-[15px] leading-relaxed text-neutral-700">
+      <p className="mt-4 text-[15px] leading-relaxed text-neutral-800">
         O Naiah é um app de rastreio de ciclo menstrual <strong>local-first</strong>. Não existe
         conta, não existe servidor e não existe nenhuma cópia dos seus dados fora do seu aparelho.
         Isso não é uma promessa de intenção: o app não tem backend nenhum para onde enviar dados.
       </p>
-      <p className="mt-2 text-sm text-neutral-500">Última atualização: {UPDATED}</p>
+      <p className="mt-2 text-sm text-neutral-600">Última atualização: {UPDATED}</p>
 
       <Section title="Resumo">
         <ul className="list-disc space-y-1.5 pl-5">
@@ -179,7 +180,7 @@ export default function NaiahPrivacidade() {
           Dúvidas sobre privacidade ou sobre o app: use o e-mail de contato do desenvolvedor
           publicado na ficha do Naiah na Google Play, ou abra uma questão em{" "}
           <a
-            className="underline underline-offset-4"
+            className="text-[#a8324a] underline underline-offset-4"
             href="https://github.com/Awi-24"
             rel="noopener noreferrer"
             target="_blank"
@@ -190,5 +191,6 @@ export default function NaiahPrivacidade() {
         </p>
       </Section>
     </main>
+    </div>
   )
 }

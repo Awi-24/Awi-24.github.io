@@ -72,7 +72,7 @@ function slab(w: number, h: number, r: number, depth: number, bevel: number) {
   return g
 }
 
-function buildPhone(moon: THREE.Texture) {
+function buildPhone() {
   const metal = new THREE.MeshPhysicalMaterial({ color: "#c98593", metalness: 1, roughness: 0.24 })
   const glass = new THREE.MeshPhysicalMaterial({ color: "#d96a84", metalness: 0.1, roughness: 0.42, clearcoat: 0.6, clearcoatRoughness: 0.3 })
   const black = new THREE.MeshPhysicalMaterial({ color: "#060507", roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.05 })
@@ -98,7 +98,7 @@ function buildPhone(moon: THREE.Texture) {
   port.rotation.z = Math.PI / 2
   for (const i of [-4, -3, -2, 2, 3, 4]) add(phone, new THREE.SphereGeometry(0.0045, 10, 8), dark, i * 0.03, -H / 2 + 0.001, 0)
 
-  // Traseira: módulo elevado, lentes com aro de metal e vidro, flash e a lua em metal
+  // Traseira: módulo elevado, lentes com aro de metal e vidro, e flash
   const back = new THREE.Group()
   back.rotation.y = Math.PI
   back.position.z = -front
@@ -126,8 +126,6 @@ function buildPhone(moon: THREE.Texture) {
   lens(my - mh * 0.235, mw * 0.36)
   const flash = add(back, new THREE.CylinderGeometry(0.017, 0.017, 0.004, 24), new THREE.MeshStandardMaterial({ color: "#fff3dc", emissive: "#fff0d0", emissiveIntensity: 0.25, roughness: 0.3 }), mx + mw * 0.82, my + mh * 0.32, 0.002)
   flash.rotation.x = Math.PI / 2
-  const logo = add(back, new THREE.PlaneGeometry(W * 0.42, W * 0.42), new THREE.MeshPhysicalMaterial({ alphaMap: moon, transparent: true, color: "#8a2f48", metalness: 0.9, roughness: 0.3 }), 0, -0.06, 0.0012)
-  logo.castShadow = false
 
   // Tela acesa + vidro que só soma reflexo
   const sw = W - 0.052, sh = sw / 0.45
@@ -141,6 +139,20 @@ function buildPhone(moon: THREE.Texture) {
   shine.position.z = front + 0.0022
   phone.add(shine)
   return { phone, screen, sw, sh, front }
+}
+
+/** Algarismo em relevo, com 1 de altura: um anel para o 0 e uma haste com bandeira e base para o 1. */
+function digit(one: boolean) {
+  let shape: THREE.Shape
+  if (one) {
+    shape = new THREE.Shape(([[-0.24, -0.5], [0.24, -0.5], [0.24, -0.36], [0.08, -0.36], [0.08, 0.5], [-0.05, 0.5], [-0.24, 0.32], [-0.24, 0.16], [-0.08, 0.28], [-0.08, -0.36], [-0.24, -0.36]] as const).map(([x, y]) => new THREE.Vector2(x, y)))
+  } else {
+    shape = roundRect(0.6, 1, 0.3)
+    shape.holes.push(new THREE.Path(roundRect(0.28, 0.68, 0.14).getPoints(16).reverse()))
+  }
+  const g = new THREE.ExtrudeGeometry(shape, { depth: 0.2, bevelSize: 0.025, bevelThickness: 0.025, bevelSegments: 2, curveSegments: 16 })
+  g.translate(0, 0, -0.1)
+  return g
 }
 
 const QR = 25
@@ -203,20 +215,6 @@ export function mountPhones(canvas: HTMLCanvasElement, getProgress: () => number
 
   const loader = new THREE.TextureLoader()
   const srgb = (t: THREE.Texture) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t }
-  // alphaMap lê o canal verde: a lua é clara sobre transparente, então desenhamos em um canvas preto.
-  const moonCanvas = document.createElement("canvas")
-  moonCanvas.width = moonCanvas.height = 320
-  const moon = new THREE.CanvasTexture(moonCanvas)
-  const moonImg = new Image()
-  moonImg.onload = () => {
-    const c = moonCanvas.getContext("2d")!
-    c.drawImage(moonImg, 0, 0, 320, 320)
-    c.globalCompositeOperation = "source-in"; c.fillStyle = "#fff"; c.fillRect(0, 0, 320, 320)
-    c.globalCompositeOperation = "destination-over"; c.fillStyle = "#000"; c.fillRect(0, 0, 320, 320)
-    moon.needsUpdate = true
-  }
-  moonImg.src = "/naiah/moon.png"
-
   const video = document.createElement("video")
   Object.assign(video, { src: SCREENS[0]!.src, muted: true, loop: true, playsInline: true, preload: "auto" })
   const poster = srgb(loader.load("/naiah/home.webp"))
@@ -229,8 +227,8 @@ export function mountPhones(canvas: HTMLCanvasElement, getProgress: () => number
   const qr = srgb(new THREE.CanvasTexture(qrCanvas))
   if (!still) void video.play().then(() => { maps[0] = clip }).catch(() => {})
 
-  const main = buildPhone(moon)
-  const other = buildPhone(moon)
+  const main = buildPhone()
+  const other = buildPhone()
   ;(other.screen.material as THREE.MeshBasicMaterial).color.set("#0b0a0c")
   scene.add(main.phone, other.phone)
 
@@ -247,19 +245,15 @@ export function mountPhones(canvas: HTMLCanvasElement, getProgress: () => number
     return { g, shadow, face }
   })
 
-  // Os dias do ciclo, com as cores das fases do app, passando em fila da tela de um para a câmera do outro
-  const DAYS = 11
-  const PHASES = ["#E03A54", "#E03A54", "#2FAE94", "#2FAE94", "#2FAE94", "#E24D9C", "#E24D9C", "#E24D9C", "#7E5BE8", "#7E5BE8", "#7E5BE8"]
-  const disc = (radius: number) => new THREE.InstancedMesh(new THREE.CircleGeometry(radius, 32), new THREE.MeshBasicMaterial({ toneMapped: false }), DAYS)
-  const rims = disc(0.027)
-  const fills = disc(0.0225)
-  for (let j = 0; j < DAYS; j++) {
-    rims.setColorAt(j, new THREE.Color("#1A1714"))
-    fills.setColorAt(j, new THREE.Color(PHASES[j % PHASES.length]))
-  }
-  rims.frustumCulled = fills.frustumCulled = false
-  scene.add(rims, fills)
+  // Os registros viram bits: 0 e 1 em relevo que giram e trocam de valor no caminho até a câmera
+  const BITS = 30
+  const face = new THREE.MeshStandardMaterial({ color: "#1A1714", roughness: 0.45 })
+  const side = new THREE.MeshStandardMaterial({ color: "#E24D74", roughness: 0.35 })
+  const digits = [false, true].map((one) => new THREE.InstancedMesh(digit(one), [face, side], BITS))
+  for (const d of digits) d.frustumCulled = false
+  scene.add(...digits)
   const dummy = new THREE.Object3D()
+  const HIDDEN = new THREE.Matrix4().makeScale(0, 0, 0)
 
   let hw = 1
   function resize() {
@@ -329,7 +323,7 @@ export function mountPhones(canvas: HTMLCanvasElement, getProgress: () => number
     })
 
     const pair = smooth((p - 4.35) / 0.5)
-    other.phone.visible = rims.visible = fills.visible = pair > 0.001
+    other.phone.visible = digits[0]!.visible = digits[1]!.visible = pair > 0.001
     if (other.phone.visible) {
       const e = poses[LAST]!
       other.phone.position.set(lerp(hw + 1, -e.x * hw, pair), e.y - Math.sin(time * 0.9) * 0.012, 0)
@@ -340,21 +334,25 @@ export function mountPhones(canvas: HTMLCanvasElement, getProgress: () => number
       from.set(0, 0, DEPTH).applyMatrix4(ph.matrixWorld)
       to.set(W * 0.27, H * 0.38, -DEPTH - 0.02).applyMatrix4(other.phone.matrixWorld)
       const flow = smooth((p - 4.7) / 0.25)
-      for (let j = 0; j < DAYS; j++) {
-        const u = (j / DAYS + time * 0.09) % 1
+      for (let j = 0; j < BITS; j++) {
+        const u = (j / BITS + time * 0.11) % 1
         const arc = Math.sin(u * Math.PI)
+        // Sai espalhado do QR code inteiro e se afunila até a lente.
+        const open = (1 - u) * (1 - u)
         dummy.position.lerpVectors(from, to, u)
-        dummy.position.y += arc * 0.2
-        dummy.position.z += arc * 0.32 + 0.02
-        // Nasce no QR code e encolhe até caber na lente.
-        dummy.scale.setScalar(e.s * 1.15 * flow * Math.min(1, u * 9) * (0.35 + 0.65 * Math.min(1, (1 - u) * 4)))
+        dummy.position.x += (((j * 7) % 11) / 10 - 0.5) * 0.36 * open
+        dummy.position.y += arc * 0.2 + (((j * 5) % 13) / 12 - 0.5) * 0.44 * open
+        dummy.position.z += arc * 0.32 + 0.03
+        const spin = time * 1.6 + j * 1.9
+        dummy.rotation.set(Math.sin(time + j) * 0.25, spin, Math.sin(j * 3.3) * 0.25)
+        dummy.scale.setScalar(e.s * 0.1 * flow * Math.min(1, u * 7) * (0.3 + 0.7 * Math.min(1, (1 - u) * 3)))
         dummy.updateMatrix()
-        rims.setMatrixAt(j, dummy.matrix)
-        dummy.position.z += 0.002
-        dummy.updateMatrix()
-        fills.setMatrixAt(j, dummy.matrix)
+        // Troca de algarismo a cada meia-volta, quando está de perfil, para a mudança parecer parte do giro.
+        const one = (Math.floor(spin / Math.PI + 0.5) + j) % 2
+        digits[one]!.setMatrixAt(j, dummy.matrix)
+        digits[1 - one]!.setMatrixAt(j, HIDDEN)
       }
-      rims.instanceMatrix.needsUpdate = fills.instanceMatrix.needsUpdate = true
+      for (const d of digits) d.instanceMatrix.needsUpdate = true
       if (!still && ms - qrAt > 380) { qrAt = ms; drawQr(qrCtx, ++seed); qr.needsUpdate = true }
     }
     renderer.render(scene, camera)
@@ -371,7 +369,7 @@ export function mountPhones(canvas: HTMLCanvasElement, getProgress: () => number
     removeEventListener("pointermove", onMove)
     video.pause()
     scene.traverse((o) => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); for (const m of [o.material].flat()) m.dispose() } })
-    for (const t of [...maps, clip, poster, qr, moon, blur]) t.dispose()
+    for (const t of [...maps, clip, poster, qr, blur]) t.dispose()
     env.dispose()
     pmrem.dispose()
     renderer.dispose()
