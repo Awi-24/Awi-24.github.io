@@ -63,7 +63,7 @@ const slug = (x: string) => x.toLowerCase().normalize("NFD").replace(/[^a-z0-9 ]
 
 function Title({ children, stretch }: { children: string; stretch: number }) {
   return (
-    <h2 data-fit className={s.title} style={{ fontStretch: `${stretch}%` }}>
+    <h2 data-fit data-reveal className={s.title} style={{ fontStretch: `${stretch}%` }}>
       <span>{children}</span>
     </h2>
   );
@@ -75,7 +75,7 @@ function Item(p: { path: string; title: string; note?: string; shape?: ShapeId; 
   return (
     <article className={s.item} data-side={p.right ? -1 : 1} data-shape={p.shape} data-role={p.role}>
       <div className={s.slot} data-slot aria-hidden="true" />
-      <div className={s.text}>
+      <div className={s.text} data-reveal>
         <p className={s.path} aria-hidden="true">+--[ {p.path} ]</p>
         <h3><span data-decode>{p.title}</span></h3>
         {p.note && <p className={s.note}>{p.note}</p>}
@@ -139,6 +139,20 @@ export default function Home() {
       },
     }));
     let current: (typeof blocks)[number] | undefined;
+    const links = main.current!.querySelectorAll("nav a");
+
+    // Cada bloco se imprime na tela na primeira vez em que aparece (home.module.css, [data-live]).
+    const seen = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) if (e.isIntersecting) {
+          e.target.setAttribute("data-seen", "");
+          seen.unobserve(e.target);
+        }
+      },
+      { rootMargin: "0px 0px -18% 0px" },
+    );
+    main.current!.querySelectorAll("[data-reveal]").forEach((el) => seen.observe(el));
+    main.current!.setAttribute("data-live", "");
 
     // Parou entre dois blocos: segue até o próximo no sentido da rolagem, para nunca sobrar meia composição na tela.
     // (O scroll-snap do CSS não olha o sentido: um toque curto na roda voltaria para trás.)
@@ -186,9 +200,13 @@ export default function Home() {
       const bottom = next.texts[next.texts.length - 1].getBoundingClientRect().bottom;
       // quanto falta para o texto chegar ao centro (num texto longo, vale o começo dele)
       const below = (Math.min((top + bottom) / 2, top + vh * 0.35) - line) / vh;
-      car.current?.setReading({ ...next.reading, build: Math.min(1, Math.max(0, 1 - (below - 0.04) / 0.32)) });
+      // na abertura de seção, o carro fica na altura do texto
+      const lead = next.el.querySelector<HTMLElement>("[data-lead]");
+      const low = lead ? (lead.offsetTop + lead.offsetHeight / 2) / vh - 0.5 : next.reading.low;
+      car.current?.setReading({ ...next.reading, low, build: Math.min(1, Math.max(0, 1 - (below - 0.04) / 0.32)) });
       if (next !== current) {
         current = next;
+        links.forEach((a, i) => a.toggleAttribute("data-here", i === next.reading.section - 1));
         if (!still) next.el.querySelectorAll("[data-decode]").forEach(decode);
       }
     }
@@ -212,6 +230,7 @@ export default function Home() {
     document.addEventListener("scrollend", settle);
     return () => {
       cancelled = true;
+      seen.disconnect();
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onScroll);
       document.removeEventListener("scrollend", settle);
@@ -292,7 +311,7 @@ export default function Home() {
           </p>
         </div>
         </div>
-        <div className={`${s.section} ${s.around}`} data-side={0}>
+        <div className={`${s.section} ${s.around}`} data-side={0} data-reveal>
           {PROFILE.map((x) => (
             <div key={x.name.en}>
               <h2>{t(x.name)}</h2>
@@ -305,7 +324,7 @@ export default function Home() {
       <section id="experiencia" data-section className={s.section}>
         <div className={s.intro} data-side={1} data-low={0.14}>
           <Title stretch={75}>{t({ pt: "Experiência", en: "Experience" })}</Title>
-          <div className={s.lead}>
+          <div className={s.lead} data-lead data-reveal>
             <p>
               {t({
                 pt: "Entrei na Ford para aprender como um carro é feito. Fiquei para mudar como ele é projetado, com software, dados e IA.",
@@ -334,7 +353,7 @@ export default function Home() {
       <section id="pesquisa" data-section className={s.section}>
         <div className={`${s.intro} ${s.right}`} data-side={-1} data-low={0.14}>
           <Title stretch={62}>{t({ pt: "Pesquisa", en: "Research" })}</Title>
-          <div className={s.lead}>
+          <div className={s.lead} data-lead data-reveal>
             <h3>{t({ pt: "Pesquisador e engenheiro de projetos", en: "Researcher and project engineer" })}</h3>
             <p className={s.note}>{t({ pt: "SENAI CIMATEC, Salvador, BA. Agosto de 2022 a junho de 2026", en: "SENAI CIMATEC, Salvador, BA. August 2022 to June 2026" })}</p>
             <p>
@@ -354,7 +373,7 @@ export default function Home() {
       <section id="projetos" data-section className={s.section}>
         <div className={s.intro} data-side={1} data-low={0.14}>
           <Title stretch={90}>{t({ pt: "Projetos", en: "Projects" })}</Title>
-          <div className={s.lead}>
+          <div className={s.lead} data-lead data-reveal>
             <p>
               {t({
                 pt: "O que faço por conta própria, do problema ao produto. Cada um começou com algo que me incomodava, e quase todos dá para abrir e usar.",
@@ -371,11 +390,11 @@ export default function Home() {
       <section id="stack" data-section className={s.section}>
         <div className={`${s.intro} ${s.right}`} data-side={-1} data-low={0.14}>
           <Title stretch={62}>{t({ pt: "Competências", en: "Skills" })}</Title>
-          <div className={s.lead}>
+          <div className={s.lead} data-lead data-reveal>
             <p>{t({ pt: "O motor de tudo o que apareceu até aqui: as ferramentas que uso e onde cada uma entrou.", en: "The engine behind everything so far: the tools I use, and where each one came in." })}</p>
           </div>
         </div>
-        <div className={s.around} data-side={0}>
+        <div className={s.around} data-side={0} data-reveal>
           {STACK.map((g) => (
             <div key={g.name.en}>
               <h3>{t(g.name)}</h3>
@@ -389,7 +408,7 @@ export default function Home() {
       <section id="formacao" data-section className={s.section}>
         <div className={s.intro} data-side={1} data-low={0.14}>
           <Title stretch={50}>{t({ pt: "Formação", en: "Education" })}</Title>
-          <div className={s.lead}>
+          <div className={s.lead} data-lead data-reveal>
             <h3>{t({ pt: "Engenharia da Computação", en: "Computer Engineering" })}</h3>
             <p className={s.note}>{t({ pt: "SENAI CIMATEC, Salvador, BA. 2021 a 2026", en: "SENAI CIMATEC, Salvador, BA. 2021 to 2026" })}</p>
             <p>
@@ -400,7 +419,7 @@ export default function Home() {
             </p>
           </div>
         </div>
-        <div className={s.around} data-side={0}>
+        <div className={s.around} data-side={0} data-reveal>
           {DEGREE.map((d) => (
             <div key={d.name.en}>
               <h3>{t(d.name)}</h3>
@@ -422,7 +441,7 @@ export default function Home() {
       <section id="contato" data-section className={s.section}>
         <div className={`${s.intro} ${s.right}`} data-side={-1} data-low={0.14}>
           <Title stretch={75}>{t({ pt: "Tudo no lugar", en: "All together" })}</Title>
-          <div className={s.lead}>
+          <div className={s.lead} data-lead data-reveal>
             <p>
               {t({
                 pt: "Se você tem um problema que mistura engenharia, dados e IA, quero ouvir. Me escreva.",

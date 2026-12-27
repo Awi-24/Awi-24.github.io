@@ -2,20 +2,21 @@ import * as THREE from "three";
 
 // Desenha a cena em uma textura e a reimprime como caracteres.
 
-const RAMP = " .,:;-=+*x%#@";
+const RAMP = " .,:;-=+*x%#@"; // do vazio ao cheio
+const CHARS = RAMP + "01"; // os bits do fundo de Formação
 
 function atlas() {
   const c = document.createElement("canvas");
   const w = 32;
   const h = 54;
-  c.width = w * RAMP.length;
+  c.width = w * CHARS.length;
   c.height = h;
   const g = c.getContext("2d")!;
   g.fillStyle = "#fff";
   g.font = "bold 50px Consolas, Menlo, 'DejaVu Sans Mono', monospace";
   g.textAlign = "center";
   g.textBaseline = "middle";
-  for (let i = 0; i < RAMP.length; i++) g.fillText(RAMP[i], i * w + w / 2, h / 2 + 2);
+  for (let i = 0; i < CHARS.length; i++) g.fillText(CHARS[i], i * w + w / 2, h / 2 + 2);
   const t = new THREE.CanvasTexture(c);
   t.generateMipmaps = false;
   t.minFilter = THREE.LinearFilter;
@@ -26,9 +27,58 @@ const FRAGMENT = /* glsl */ `
 uniform sampler2D scene, glyphs;
 uniform vec2 res, cell;
 uniform vec3 accent;
-uniform float glitch, tick, time, px;
+uniform float glitch, tick, time, px, scroll, before, after, wipe;
 const float N = ${RAMP.length.toFixed(1)};
+const float CHARS = ${CHARS.length.toFixed(1)};
 float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+
+// Fundo de cada seção: devolve a luz (0 a 1) e o caractere. q em pixels da janela, c a partir do centro.
+vec2 field(float k, vec2 id, vec2 q, vec2 size) {
+  vec2 c = q - size * 0.5;
+  float w = 0.0;
+  float glyph = -1.0; // sem caractere próprio: vale o da intensidade
+  if (k < 0.5) { // início: ondas
+    vec2 a = (q - vec2(0.0, scroll * 0.3)) * 0.0045;
+    float f = sin(a.x * 1.3 + time * 0.22 + sin(a.y * 1.9 - time * 0.16) * 1.5) + sin(a.y * 1.5 - a.x * 0.7 + time * 0.13);
+    w = smoothstep(0.1, 1.0, sin(f * 2.4 + time * 0.3)) * 0.7;
+  } else if (k < 1.5) { // experiência: piso e teto de fábrica, em perspectiva
+    float d = abs(c.y) / size.y + 0.02;
+    float z = 0.2 / d;
+    float x = abs(fract(c.x / size.y * z * 3.6) - 0.5) * 2.0;
+    float y = abs(fract(z * 3.2 + time * 0.12 + scroll * 0.0012) - 0.5) * 2.0;
+    w = max(smoothstep(0.93 - 0.07 * z, 0.97, x), smoothstep(0.92 - 0.12 * z, 0.97, y)) * smoothstep(0.05, 0.3, d);
+  } else if (k < 2.5) { // pesquisa: sonar
+    float d = length(c);
+    float ring = fract(d / 230.0 - time * 0.16 - scroll * 0.001);
+    float echo = 0.35 + 0.65 * smoothstep(-0.2, 0.9, sin(atan(c.y, c.x) * 2.0 + time * 0.35));
+    w = pow(ring, 7.0) * echo * smoothstep(0.0, 260.0, d);
+  } else if (k < 3.5) { // projetos: código caindo
+    float h = hash(vec2(id.x, 7.0));
+    float f = fract(q.y / size.y * (0.7 + h) + time * (0.05 + 0.13 * h) + h * 9.0 - scroll * 0.0004);
+    w = pow(1.0 - f, 4.0) * step(0.62, hash(vec2(id.x, 3.0)));
+    glyph = 1.0 + floor(hash(id + floor(time * 3.0 + h * 5.0)) * (N - 1.0));
+  } else if (k < 4.5) { // competências: trilhas de circuito com pulsos
+    vec2 a = (q - vec2(0.0, scroll * 0.3)) / 120.0;
+    vec2 g = fract(a) - 0.5;
+    float h = hash(floor(a) + 11.0);
+    float d = h < 0.35 ? min(abs(g.x), abs(g.y)) : abs(abs(g.x + (h < 0.68 ? g.y : -g.y)) - 0.5) * 0.707;
+    float pulse = pow(0.5 + 0.5 * sin((a.x + a.y) * 2.2 - time * 1.6 + h), 6.0);
+    w = (1.0 - smoothstep(0.03, 0.06, d)) * (0.35 + 0.65 * pulse);
+    if (h > 0.8) w = max(w, 1.0 - smoothstep(0.1, 0.13, length(g)));
+  } else if (k < 5.5) { // formação: bits
+    vec2 a = (q - vec2(0.0, scroll * 0.3)) * 0.006;
+    float f = sin(a.x * 1.1 + time * 0.2) + sin(a.y * 1.7 - time * 0.15) + sin((a.x + a.y) * 0.8 + time * 0.1);
+    float h = hash(id + 3.0);
+    w = smoothstep(0.2, 1.8, f) * (0.35 + 0.65 * h) * step(0.45, hash(floor(id / vec2(1.0, 2.0)) + 0.7));
+    glyph = N + step(0.5, hash(id + floor(time * 0.7 + h * 7.0)));
+  } else { // contato: tudo converge para o centro
+    float d = length(c) / size.y;
+    float spoke = floor((atan(c.y, c.x) / 6.2832 + 0.5) * 110.0);
+    float h = hash(vec2(spoke, 5.0));
+    w = pow(1.0 - fract(d * 0.9 + time * (0.08 + 0.1 * h) + h * 7.0), 5.0) * step(0.45, h) * smoothstep(0.12, 0.6, d);
+  }
+  return vec2(w, glyph < 0.0 || w < 0.08 ? floor(w * 10.0) : glyph);
+}
 
 void main() {
   vec2 p = gl_FragCoord.xy;
@@ -51,19 +101,21 @@ void main() {
   vec3 color = s.rgb / max(top, 0.001) * (0.35 + 0.65 * v);
 
   if (s.a < 0.25) {
-    // fundo: ondas lentas de caracteres, quase da cor do preto
-    vec2 q = id * cell / px * 0.0045;
-    float f = sin(q.x * 1.3 + time * 0.22 + sin(q.y * 1.9 - time * 0.16) * 1.5) + sin(q.y * 1.5 - q.x * 0.7 + time * 0.13);
-    float wave = smoothstep(0.1, 1.0, sin(f * 2.4 + time * 0.3));
-    index = floor(wave * 8.0);
-    color = accent * (0.02 + 0.06 * wave + 0.25 * glitch * wave);
+    // uma varredura em diagonal troca o fundo de uma seção pelo da outra, com a frente acesa
+    vec2 size = res / px;
+    vec2 q = id * cell / px;
+    float at = (q.x / size.x + 1.0 - q.y / size.y) * 0.42 + n * 0.16;
+    vec2 bg = field(at < wipe * 1.1 ? after : before, id, q, size);
+    float front = (1.0 - smoothstep(0.0, 0.07, abs(at - wipe * 1.1))) * step(0.001, wipe) * step(wipe, 0.999);
+    index = mix(bg.y, floor(n * N), step(0.35, front));
+    color = accent * (0.015 + 0.17 * bg.x + 0.3 * front + 0.2 * glitch * bg.x);
   } else if (hash(id + tick) < glitch * 0.35) {
     index = floor(hash(id * 1.7 + tick) * N);
   }
   color = mix(color, accent, slip * step(0.5, n) * step(0.25, s.a));
 
   vec2 local = fract(p / cell);
-  float mask = texture2D(glyphs, vec2((index + local.x) / N, local.y)).a;
+  float mask = texture2D(glyphs, vec2((index + local.x) / CHARS, local.y)).a;
   gl_FragColor = vec4(color, 1.0);
   #include <colorspace_fragment>
   // Objeto: opaco, tampa o que está atrás. Fundo: alfa zero = luz somada à página, some sobre letras brancas.
@@ -83,6 +135,10 @@ export function createAscii(renderer: THREE.WebGLRenderer) {
     tick: { value: 0 },
     time: { value: 0 },
     px: { value: 1 },
+    scroll: { value: 0 },
+    before: { value: 0 },
+    after: { value: 0 },
+    wipe: { value: 1 },
   };
   const material = new THREE.ShaderMaterial({
     uniforms,

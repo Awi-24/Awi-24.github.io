@@ -36,8 +36,8 @@ export const PROFILE: { name: T; text: T }[] = [
   {
     name: { pt: "Onde posso trabalhar", en: "Where I can work" },
     text: {
-      pt: "Moro em Salvador e tenho cidadania brasileira e suíça, então posso trabalhar também na União Europeia.",
-      en: "I live in Salvador, Brazil, and hold Brazilian and Swiss citizenship, so I can also work in the EU.",
+      pt: "Tenho grande interesse em trabalho remoto e experiência nele, com times grandes, multidisciplinares e internacionais. Moro em Salvador e, com cidadania brasileira e suíça, também posso trabalhar na União Europeia.",
+      en: "I'm very interested in remote work and experienced in it, with large, multidisciplinary and international teams. I live in Salvador, Brazil, and with Brazilian and Swiss citizenship I can also work in the EU.",
     },
   },
 ];

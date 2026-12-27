@@ -24,15 +24,15 @@ const GHOST = "#73737f"; // peças fora de foco
 
 type View = { explode: number; yaw: number; pitch: number; dist: number; focus?: PartId };
 
-// Um estado por seção, na ordem da página.
+// Um estado por seção, na ordem da página (os fundos em ascii.ts seguem a mesma ordem).
 const VIEWS: View[] = [
   { explode: 0, yaw: -0.62, pitch: 0.16, dist: 9 },
-  { explode: 0.8, yaw: -0.7, pitch: -0.42, dist: 13.2, focus: "floor" },
-  { explode: 0.5, yaw: -1.08, pitch: 0.12, dist: 10.5, focus: "lights" },
-  { explode: 0.85, yaw: -0.5, pitch: 0.3, dist: 14.2, focus: "body" },
-  { explode: 0.8, yaw: -0.95, pitch: 0.42, dist: 10, focus: "engine" },
-  { explode: 0.75, yaw: -0.38, pitch: 0.16, dist: 13, focus: "wheels" },
-  { explode: 0, yaw: -0.85, pitch: 0.16, dist: 8.8 },
+  { explode: 0.8, yaw: -0.7, pitch: -0.42, dist: 12, focus: "floor" },
+  { explode: 0.5, yaw: -1.08, pitch: 0.12, dist: 8.8, focus: "lights" },
+  { explode: 0.85, yaw: -0.5, pitch: 0.3, dist: 12.6, focus: "body" },
+  { explode: 0.8, yaw: -0.95, pitch: 0.42, dist: 12.4, focus: "engine" },
+  { explode: 0.75, yaw: -0.38, pitch: 0.16, dist: 12, focus: "wheels" },
+  { explode: 0, yaw: -0.85, pitch: 0.16, dist: 7.4 },
 ];
 
 // "car" = o próprio carro montado, para o texto que fala de carros
@@ -312,7 +312,7 @@ export function createCarScene(
       explode: v.explode * (0.25 + 0.75 * reading.build),
       yaw: v.yaw * (shape && reading.side ? reading.side : 1) + drag, // o objeto olha para o lado do texto
       pitch: v.pitch,
-      dist: reading.slots || reading.side || reading.low ? v.dist : Math.max(v.dist, 12.5), // cercado de texto: enquadra de longe
+      dist: reading.slots || reading.side || reading.low ? v.dist : Math.max(v.dist, 11), // cercado de texto: enquadra de longe
       side: reading.side,
       low: reading.low,
       y: v.focus ? HEIGHT[v.focus] : 0.8,
@@ -394,6 +394,17 @@ export function createCarScene(
     const active = reading.slots
       ? reading.slots.map((x) => Object.assign(props[x.shape], { slot: x.el }))
       : [reading.shape && reading.shape !== "car" ? Object.assign(props[reading.shape], { slot: undefined }) : carShape];
+    const u = ascii.uniforms;
+    if (reading.section !== u.after.value) {
+      // mudou de seção: o fundo novo varre o antigo (e volta do ponto em que está, se a pessoa voltar)
+      u.wipe.value = reading.section === u.before.value ? 1 - u.wipe.value : 0;
+      u.before.value = u.after.value;
+      u.after.value = reading.section;
+    }
+    if (u.wipe.value < 1) {
+      u.wipe.value = opts.reducedMotion ? 1 : Math.min(1, u.wipe.value + dt / 1.3);
+      moved = 1;
+    }
     if (reading.slots && window.scrollY !== lastScroll) moved = 1; // os espaços andam com a página
     lastScroll = window.scrollY;
     for (const shape of shapes) {
@@ -451,7 +462,7 @@ export function createCarScene(
     camera.setViewOffset(width, height, shiftX, shiftY, width, height);
     camera.updateMatrixWorld();
     for (const shape of shapes) if (shape !== carShape && shape.group.visible) place(shape, angle, dist);
-    const u = ascii.uniforms;
+    u.scroll.value += (window.scrollY - u.scroll.value) * k;
     u.glitch.value = opts.reducedMotion ? 0 : 1 - Math.abs(2 * active[0].presence - 1);
     u.tick.value = Math.floor(t / 60) % 997;
     u.time.value = opts.reducedMotion ? 0 : t / 1000;

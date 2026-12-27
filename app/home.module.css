@@ -33,6 +33,8 @@
 }
 .nav { display: flex; gap: 0.35rem; }
 .nav a, .lang { padding: 0.3rem 0.5rem; text-decoration: none; cursor: pointer; }
+.nav a { transition: box-shadow 0.3s; }
+.nav a[data-here] { box-shadow: inset 0 -2px var(--accent); }
 .nav a:hover, .lang:hover { background: var(--accent); color: #000; }
 .meter { white-space: pre; color: var(--accent); }
 /* ---------- cena ---------- */
@@ -84,9 +86,9 @@
   min-height: calc(100svh - var(--gap)); /* o que falta para a tela é o respiro do próximo bloco */
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  gap: 2rem;
-  padding: 5.5rem 0 0;
+  justify-content: center; /* título e texto juntos no meio da tela, descontado o menu */
+  gap: clamp(2.5rem, 7svh, 5.5rem);
+  padding: calc(3.5rem + var(--gap)) 0 0;
 }
 .section:last-child .intro { min-height: 100svh; padding-bottom: var(--gap); }
 .title { line-height: 0.84; letter-spacing: 0; white-space: nowrap; font-size: min(14vw, var(--max) * 0.14); text-align: center; }
@@ -100,7 +102,6 @@
 .timeline li:last-child { padding-bottom: 0; }
 .timeline b { display: block; color: #fff; }
 .lead .links { margin-top: 1.5rem; font-size: 1rem; }
-.lead { margin-block: auto; } /* na altura do objeto, abaixo do título */
 .right .lead { margin-left: auto; }
 
 .page h3, .around h2 { font-size: 1.375rem; font-stretch: 110%; line-height: 1.1; }
@@ -217,6 +218,7 @@
 .where { margin-top: 0.4rem; }
 
 @media (min-width: 900px) and (max-height: 860px) {
+  .intro { padding-top: 5.5rem; }
   .hero { padding-bottom: 1.25rem; }
   .heroFoot p { max-width: 72rem; font-size: 1rem; line-height: 1.5; }
   .around { font-size: 0.875rem; line-height: 1.5; }
@@ -245,4 +247,22 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .hero h1 span::before, .hero h1 span::after { animation: none; }
+}
+
+/* ---------- entrada: o texto se imprime da esquerda para a direita, linha após linha ---------- */
+@media screen and (prefers-reduced-motion: no-preference) {
+  .page[data-live] :is(.text > :not(.body), .body > *, .lead > *, .timeline > li, .around > div) { clip-path: inset(-0.5em 100% -0.5em -0.5em); }
+  .page[data-live] :is([data-seen].text > :not(.body), [data-seen] .body > *, [data-seen].lead > *, [data-seen] .timeline > li, [data-seen].around > div) {
+    clip-path: inset(-0.5em);
+    transition: clip-path 0.7s steps(24) var(--wait, 0s);
+  }
+  .text > :nth-child(2), .around > :nth-child(2) { --wait: 0.12s; }
+  .text > :nth-child(3), .lead > :nth-child(2), .around > :nth-child(3) { --wait: 0.24s; }
+  .body > :first-child, .lead > :nth-child(3), .around > :nth-child(4), .timeline > li:nth-child(1) { --wait: 0.36s; }
+  .body > :nth-child(2), .around > :nth-child(5), .timeline > li:nth-child(2) { --wait: 0.52s; }
+  .body > :nth-child(3), .around > :nth-child(6), .timeline > li:nth-child(3) { --wait: 0.68s; }
+  .body > :nth-child(4), .around > :nth-child(n + 7) { --wait: 0.84s; }
+  /* o título da seção se estica até ocupar a largura */
+  .page[data-live] .title span { transform: scaleX(0.12); opacity: 0; }
+  .page[data-live] .title[data-seen] span { transform: none; opacity: 1; transition: transform 0.9s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.15s; }
 }
