@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
 import { Anybody, Martian_Mono } from "next/font/google";
 import { useLanguage } from "@/lib/i18n";
-import { CERTS, DEGREE, EMAIL, FORD, GITHUB, LINKEDIN, PROJECTS, RESEARCH, STACK, type T } from "@/lib/portfolio";
+import { CERTS, DEGREE, EMAIL, GITHUB, JOBS, LINKEDIN, PROFILE, PROJECTS, RESEARCH, STACK, type Entry, type T } from "@/lib/portfolio";
 import { createDodge, Dodge } from "@/components/car/dodge";
 import type { CarScene, PartId, ShapeId, Slot } from "@/components/car/scene";
 import s from "./home.module.css";
@@ -12,13 +12,15 @@ import s from "./home.module.css";
 const display = Anybody({ subsets: ["latin"], variable: "--display", axes: ["wdth"] });
 const mono = Martian_Mono({ subsets: ["latin"], variable: "--mono", axes: ["wdth"] });
 
+const MAX_WIDTH = 1408; // largura máxima da página, em px: vale para o texto (--max) e para a cena
+
 // Ordem das seções = ordem dos estados em components/car/scene.ts
 const SECTIONS: { id: string; part?: PartId; nav?: T }[] = [
   { id: "inicio" },
-  { id: "ford", part: "floor", nav: { pt: "Ford", en: "Ford" } },
+  { id: "experiencia", part: "floor", nav: { pt: "Experiência", en: "Experience" } },
   { id: "pesquisa", part: "lights", nav: { pt: "Pesquisa", en: "Research" } },
   { id: "projetos", part: "body", nav: { pt: "Projetos", en: "Projects" } },
-  { id: "stack", part: "engine", nav: { pt: "Stack", en: "Stack" } },
+  { id: "stack", part: "engine", nav: { pt: "Competências", en: "Skills" } },
   { id: "formacao", part: "wheels", nav: { pt: "Formação", en: "Education" } },
   { id: "contato", nav: { pt: "Contato", en: "Contact" } },
 ];
@@ -57,6 +59,8 @@ function fitTitles(root: HTMLElement) {
   });
 }
 
+const slug = (x: string) => x.toLowerCase().normalize("NFD").replace(/[^a-z0-9 ]/g, "").replaceAll(" ", "-");
+
 function Title({ children, stretch }: { children: string; stretch: number }) {
   return (
     <h2 data-fit className={s.title} style={{ fontStretch: `${stretch}%` }}>
@@ -65,17 +69,17 @@ function Title({ children, stretch }: { children: string; stretch: number }) {
   );
 }
 
-// Bloco de texto solto na página. `side` é onde o texto fica; o objeto vai para o lado oposto.
-function Item(p: { path: string; title: string; note?: string; shape?: ShapeId; index: number; short?: boolean; children: ReactNode }) {
-  const left = p.index % 2 === 0;
+// Bloco de texto com o seu objeto. `side` é onde o texto fica; o objeto vai para o lado oposto.
+// `role`: cabeçalho de um cargo, um nível acima dos trabalhos feitos nele.
+function Item(p: { path: string; title: string; note?: string; shape?: ShapeId; right?: boolean; role?: boolean; children: ReactNode }) {
   return (
-    <article className={s.item} data-side={left ? 1 : -1} data-shape={p.shape} data-place={p.index % 4} data-short={p.short}>
+    <article className={s.item} data-side={p.right ? -1 : 1} data-shape={p.shape} data-role={p.role}>
       <div className={s.slot} data-slot aria-hidden="true" />
       <div className={s.text}>
         <p className={s.path} aria-hidden="true">+--[ {p.path} ]</p>
         <h3><span data-decode>{p.title}</span></h3>
         {p.note && <p className={s.note}>{p.note}</p>}
-        {p.children}
+        <div className={s.body}>{p.children}</div>
       </div>
     </article>
   );
@@ -83,8 +87,13 @@ function Item(p: { path: string; title: string; note?: string; shape?: ShapeId; 
 
 // Itens que dividem a tela, cada um com o seu objeto. No celular voltam a ser um por vez.
 type Layout = "stage" | "duo" | "diagonal" | "trio" | "wall";
-function Group({ layout, children }: { layout: Layout; children: ReactNode }) {
-  return <div className={s.group} data-group data-layout={layout} data-side={0}>{children}</div>;
+function Group({ layout, title, children }: { layout: Layout; title?: string; children: ReactNode }) {
+  return (
+    <div className={s.group} data-group data-layout={layout} data-side={0}>
+      {title && <h3 className={s.groupTitle}>{title}</h3>}
+      {children}
+    </div>
+  );
 }
 
 export default function Home() {
@@ -116,7 +125,7 @@ export default function Home() {
     // Um critério só para tudo: vale o bloco cujo texto está mais perto do centro da área de leitura.
     const blocks = Array.from(main.current!.querySelectorAll<HTMLElement>("[data-side]")).map((el) => ({
       el,
-      texts: el.matches("[data-shape]") ? [el.querySelector("h3")!, el.lastElementChild!.lastElementChild!] : Array.from(el.children),
+      texts: el.matches("article") ? [el.querySelector("h3")!, el.lastElementChild!.lastElementChild!] : Array.from(el.children),
       // no computador vale o grupo inteiro; no celular, cada item dele
       only: el.matches("[data-group]") ? "wide" : el.closest("[data-group]") ? "narrow" : null,
       reading: {
@@ -148,7 +157,8 @@ export default function Home() {
         const top = r.top + y;
         const title = !el.dataset.shape && el.dataset.low; // abertura de seção: encosta no topo
         if (!title && r.height > vh * 1.15 && r.top < 0 && r.bottom > vh) return; // bloco maior que a tela: leitura livre
-        stops.push(Math.min(end, Math.max(0, title ? top : top + (r.height - vh) / 2)));
+        // centraliza; se não couber na tela, mostra a partir do título
+        stops.push(Math.min(end, Math.max(0, title ? top : top + Math.min((r.height - vh) / 2, vh * 0.04))));
       }
       const near = stops.reduce((a, b) => (Math.abs(b - y) < Math.abs(a - y) ? b : a));
       const ahead = down ? stops.find((x) => x > y) : stops.findLast((x) => x < y);
@@ -174,7 +184,8 @@ export default function Home() {
       const next = blocks.filter((b) => b.only !== (wide ? "narrow" : "wide")).reduce((a, b) => (distance(b) < distance(a) ? b : a));
       const top = next.texts[0].getBoundingClientRect().top;
       const bottom = next.texts[next.texts.length - 1].getBoundingClientRect().bottom;
-      const below = ((top + bottom) / 2 - line) / vh; // quanto falta para o texto chegar ao centro
+      // quanto falta para o texto chegar ao centro (num texto longo, vale o começo dele)
+      const below = (Math.min((top + bottom) / 2, top + vh * 0.35) - line) / vh;
       car.current?.setReading({ ...next.reading, build: Math.min(1, Math.max(0, 1 - (below - 0.04) / 0.32)) });
       if (next !== current) {
         current = next;
@@ -187,6 +198,7 @@ export default function Home() {
         if (cancelled || !canvas.current) return;
         car.current = createCarScene(canvas.current, {
           reducedMotion: still,
+          maxWidth: MAX_WIDTH,
           onFrame: (b) => dodge.current?.update(b),
           onPick: (part) => document.getElementById(SECTIONS.find((x) => x.part === part)!.id)?.scrollIntoView(),
         });
@@ -208,34 +220,34 @@ export default function Home() {
     };
   }, []);
 
-  const [job, internship] = FORD;
-  const ford = job.items.filter((x) => x.shape).map((x, i) => (
-    <Item key={x.en} index={i + 1} path={`ford/${x.shape}`} title={t(x.title!)} shape={x.shape}>
-      <p>{t(x)}</p>
+  const details = (x: Entry, icon?: ReactNode) => (
+    <>
+      <div className={s.about}>{icon}<p>{t(x.text)}</p></div>
+      {x.points && <ul>{x.points.map((p) => <li key={p.en}>{t(p)}</li>)}</ul>}
+      {x.tech && <p className={s.tech}><b>{t({ pt: "Tecnologias", en: "Built with" })}</b> {t(x.tech)}</p>}
+    </>
+  );
+  const entry = (path: string, right = false) => (x: Entry) => (
+    <Item right={right} key={x.title.en} path={`${path}/${slug(t(x.title))}`} title={t(x.title)} note={x.note && t(x.note)} shape={x.shape}>{details(x)}</Item>
+  );
+  const experience = t({ pt: "experiencia", en: "experience" });
+  const role = (job: (typeof JOBS)[number], right = false) => (
+    <Item role right={right} path={`${experience}/${job.id}`} title={t(job.title)} note={`${job.company}, ${job.place}. ${t(job.when)}`} shape={job.shape}>
+      {details(job)}
     </Item>
-  ));
-  const research = RESEARCH.map((r, i) => (
-    <Item key={r.title.en} index={i} path={`${t({ pt: "pesquisa", en: "research" })}/${r.shape}`} title={t(r.title)} shape={r.shape}>
-      <p>{t(r.text)}</p>
-    </Item>
-  ));
-  const projects = PROJECTS.map((p, i) => (
-      <Item key={p.name} index={i + 1} path={`${t({ pt: "projetos", en: "projects" })}/${p.name.toLowerCase().replace(" ", "-")}`} title={p.name} note={p.note && t(p.note)} shape={p.shape}>
-        <div className={s.about}>
-          <img src={p.icon} alt="" width={72} height={72} loading="lazy" data-light={p.light} />
-          <p>{t(p.text)}</p>
-        </div>
-        {(p.page || p.repo) && (
-          <p className={s.links}>
-            {p.page && <Link href={p.page} aria-label={`${t({ pt: "Conhecer", en: "See" })} ${p.name}`}>{t({ pt: "Conhecer", en: "See it" })}</Link>}
-            {p.repo && <a href={p.repo} aria-label={`${p.name}: ${t({ pt: "código no GitHub", en: "code on GitHub" })}`}>{t({ pt: "Código", en: "Code" })}</a>}
-          </p>
-        )}
-      </Item>
-    ));
-  const certs = CERTS.map((c, i) => (
-    <Item key={c.name} short index={i} path={`${t({ pt: "certificados", en: "certificates" })}/${c.shape}`} title={c.name} note={`${c.by}, ${c.year}`} shape={c.shape}>
-      <p>{t(c.text)}</p>
+  );
+  const [lead, internship] = JOBS;
+  const work = lead.items.map((x, i) => entry(`${experience}/${lead.id}`, i === 1)(x));
+  const research = RESEARCH.map((x, i) => entry(t({ pt: "pesquisa", en: "research" }), i === 4)(x));
+  const projects = PROJECTS.map((p) => (
+    <Item key={p.title.en} path={`${t({ pt: "projetos", en: "projects" })}/${slug(p.title.en)}`} title={t(p.title)} note={p.note && t(p.note)} shape={p.shape}>
+      {details(p, <img src={p.icon} alt="" width={64} height={64} loading="lazy" data-light={p.light} />)}
+      {(p.page || p.repo) && (
+        <p className={s.links}>
+          {p.page && <Link href={p.page} aria-label={`${t({ pt: "Conhecer", en: "See" })} ${p.title.en}`}>{t({ pt: "Conhecer", en: "See it" })}</Link>}
+          {p.repo && <a href={p.repo} aria-label={`${p.title.en}: ${t({ pt: "código no GitHub", en: "code on GitHub" })}`}>{t({ pt: "Código", en: "Code" })}</a>}
+        </p>
+      )}
     </Item>
   ));
 
@@ -244,6 +256,7 @@ export default function Home() {
       ref={main}
       lang={lang === "pt" ? "pt-BR" : "en"}
       className={`${display.variable} ${mono.variable} ${s.page}`}
+      style={{ "--max": `${MAX_WIDTH}px` } as CSSProperties}
     >
       <style>{`html{scroll-behavior:smooth}body{background:#000}@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}`}</style>
 
@@ -259,7 +272,8 @@ export default function Home() {
         <canvas ref={canvas} aria-hidden="true" />
       </div>
 
-      <section id="inicio" data-section data-side={0} data-low={0.08} className={s.hero}>
+      <section id="inicio" data-section>
+        <div data-side={0} data-low={0.08} className={s.hero}>
         <h1 aria-label="Adrian Widmer">
           <span data-text="Adrian" aria-hidden="true">Adrian</span>
           <span data-text="Widmer" aria-hidden="true">Widmer</span>
@@ -277,54 +291,64 @@ export default function Home() {
             })}</Dodge>
           </p>
         </div>
+        </div>
+        <div className={`${s.section} ${s.around}`} data-side={0}>
+          {PROFILE.map((x) => (
+            <div key={x.name.en}>
+              <h2>{t(x.name)}</h2>
+              <p>{t(x.text)}</p>
+            </div>
+          ))}
+        </div>
       </section>
 
-      <section id="ford" data-section className={s.section}>
+      <section id="experiencia" data-section className={s.section}>
         <div className={s.intro} data-side={1} data-low={0.14}>
-          <Title stretch={150}>Ford</Title>
+          <Title stretch={75}>{t({ pt: "Experiência", en: "Experience" })}</Title>
           <div className={s.lead}>
             <p>
               {t({
-                pt: "O assoalho. Trabalho no time de Underbody Systems, a parte do carro que ninguém vê e que segura todo o resto.",
-                en: "The floor. I work with the Underbody Systems team, on the part of the car nobody sees and everything else sits on.",
+                pt: "Entrei na Ford para aprender como um carro é feito. Fiquei para mudar como ele é projetado, com software, dados e IA.",
+                en: "I joined Ford to learn how a car is made. I stayed to change how it gets designed, with software, data and AI.",
               })}
             </p>
-            <h3>{t(job.role)}</h3>
-            <p className={s.note}>{t(job.when)}</p>
+            <ol className={s.timeline}>
+              {JOBS.map((j) => (
+                <li key={j.id}><b>{t(j.title)}</b>{j.company}<br />{t(j.when)}</li>
+              ))}
+              <li>
+                <b><a href="#pesquisa">{t({ pt: "Pesquisador", en: "Researcher" })}</a></b>SENAI CIMATEC<br />
+                {t({ pt: "Agosto de 2022 a junho de 2026", en: "August 2022 to June 2026" })}
+              </li>
+            </ol>
           </div>
         </div>
-        <Group layout="stage">{ford.slice(0, 1)}</Group>
-        {ford[1]}
-        <Group layout="duo">{ford.slice(2)}</Group>
-        <div className={s.around} data-side={0}>
-          {job.items.filter((x) => !x.shape).map((x) => (
-            <div key={x.en}>
-              <h3>{t(x.title!)}</h3>
-              <p>{t(x)}</p>
-            </div>
-          ))}
-          <div>
-            <h3>{t(internship.role)}</h3>
-            <p className={s.note}>{t(internship.when)}</p>
-            <p>{t(internship.items[0])}</p>
-          </div>
-        </div>
+        {role(lead)}
+        <Group layout="stage">{work[0]}</Group>
+        {work[1]}
+        <Group layout="duo">{work.slice(2, 4)}</Group>
+        <Group layout="diagonal">{work.slice(4)}</Group>
+        {role(internship, true)}
       </section>
 
       <section id="pesquisa" data-section className={s.section}>
         <div className={`${s.intro} ${s.right}`} data-side={-1} data-low={0.14}>
           <Title stretch={62}>{t({ pt: "Pesquisa", en: "Research" })}</Title>
           <div className={s.lead}>
+            <h3>{t({ pt: "Pesquisador e engenheiro de projetos", en: "Researcher and project engineer" })}</h3>
+            <p className={s.note}>{t({ pt: "SENAI CIMATEC, Salvador, BA. Agosto de 2022 a junho de 2026", en: "SENAI CIMATEC, Salvador, BA. August 2022 to June 2026" })}</p>
             <p>
               {t({
-                pt: "Os faróis. Fui pesquisador no SENAI CIMATEC de 2022 a 2026, quase sempre procurando sinal onde é difícil enxergar.",
-                en: "The headlights. I was a researcher at SENAI CIMATEC from 2022 to 2026, mostly looking for signal where it's hard to see.",
+                pt: "Em paralelo à Ford, fiz pesquisa aplicada com a indústria e instituições globais. Os temas mudam, mas a pergunta é quase sempre a mesma: como achar o sinal onde é difícil enxergar. Dois trabalhos viraram artigos. Também ajudei no início de um sistema MES, que acompanha a produção, para a planta modelo de manufatura avançada.",
+                en: "Alongside Ford, I did applied research with industry and global institutions. The subjects change, but the question is nearly always the same: how to find the signal where it's hard to see. Two of them became papers. I also helped start an MES, a system that tracks production, for the advanced manufacturing model plant.",
               })}
             </p>
           </div>
         </div>
-        <Group layout="trio">{research.slice(0, 3)}</Group>
-        {research[3]}
+        <Group layout="duo">{research.slice(0, 2)}</Group>
+        <Group layout="diagonal">{research.slice(2, 4)}</Group>
+        {research[4]}
+        {research[5]}
       </section>
 
       <section id="projetos" data-section className={s.section}>
@@ -332,7 +356,10 @@ export default function Home() {
           <Title stretch={90}>{t({ pt: "Projetos", en: "Projects" })}</Title>
           <div className={s.lead}>
             <p>
-              {t({ pt: "A lataria. É o que dá para ver de fora, e quase tudo aqui dá para abrir e usar.", en: "The bodywork. It's what you see from outside, and most of it you can open and use." })}
+              {t({
+                pt: "O que faço por conta própria, do problema ao produto. Cada um começou com algo que me incomodava, e quase todos dá para abrir e usar.",
+                en: "What I build on my own, from problem to product. Each one started with something that bothered me, and you can open and use most of them.",
+              })}
             </p>
           </div>
         </div>
@@ -343,9 +370,9 @@ export default function Home() {
 
       <section id="stack" data-section className={s.section}>
         <div className={`${s.intro} ${s.right}`} data-side={-1} data-low={0.14}>
-          <Title stretch={150}>Stack</Title>
+          <Title stretch={62}>{t({ pt: "Competências", en: "Skills" })}</Title>
           <div className={s.lead}>
-            <p>{t({ pt: "O motor. As ferramentas que uso para fazer as coisas andarem.", en: "The engine. The tools I use to make things move." })}</p>
+            <p>{t({ pt: "O motor de tudo o que apareceu até aqui: as ferramentas que uso e onde cada uma entrou.", en: "The engine behind everything so far: the tools I use, and where each one came in." })}</p>
           </div>
         </div>
         <div className={s.around} data-side={0}>
@@ -353,6 +380,7 @@ export default function Home() {
             <div key={g.name.en}>
               <h3>{t(g.name)}</h3>
               <p>{t(g.items)}</p>
+              <p className={s.where}>{t(g.where)}</p>
             </div>
           ))}
         </div>
@@ -362,10 +390,12 @@ export default function Home() {
         <div className={s.intro} data-side={1} data-low={0.14}>
           <Title stretch={50}>{t({ pt: "Formação", en: "Education" })}</Title>
           <div className={s.lead}>
+            <h3>{t({ pt: "Engenharia da Computação", en: "Computer Engineering" })}</h3>
+            <p className={s.note}>{t({ pt: "SENAI CIMATEC, Salvador, BA. 2021 a 2026", en: "SENAI CIMATEC, Salvador, BA. 2021 to 2026" })}</p>
             <p>
               {t({
-                pt: "As rodas. Engenharia da Computação no SENAI CIMATEC, de 2021 a 2026, do Verilog em FPGA à visão computacional.",
-                en: "The wheels. Computer Engineering at SENAI CIMATEC, 2021 to 2026, from Verilog on FPGAs to computer vision.",
+                pt: "Um curso que vai do circuito ao software, com média 8,76 de 10. Terminei com o Agamoto como TCC, aprovado com nota máxima.",
+                en: "A degree that goes from circuits to software, with a GPA of 8.76 out of 10. I finished with Agamoto as my thesis, approved with the highest grade.",
               })}
             </p>
           </div>
@@ -378,9 +408,15 @@ export default function Home() {
             </div>
           ))}
         </div>
-        <Group layout="trio">{certs.slice(0, 3)}</Group>
-        <Group layout="duo">{certs.slice(3, 5)}</Group>
-        <Group layout="wall">{certs.slice(5)}</Group>
+        {CERTS.map((g) => (
+          <Group key={g.name.en} layout="wall" title={t(g.name)}>
+            {g.items.map((c) => (
+              <Item key={c.name} path={`${t({ pt: "certificados", en: "certificates" })}/${c.shape}`} title={c.name} note={`${c.by}, ${c.year}`} shape={c.shape}>
+                <p>{t(c.text)}</p>
+              </Item>
+            ))}
+          </Group>
+        ))}
       </section>
 
       <section id="contato" data-section className={s.section}>
@@ -389,8 +425,8 @@ export default function Home() {
           <div className={s.lead}>
             <p>
               {t({
-                pt: "Moro em Salvador e tenho cidadania brasileira e suíça, então também posso trabalhar na União Europeia. Me escreva.",
-                en: "I live in Salvador, Brazil, and hold Brazilian and Swiss citizenship, so I can also work in the EU. Write to me.",
+                pt: "Se você tem um problema que mistura engenharia, dados e IA, quero ouvir. Me escreva.",
+                en: "If you have a problem that mixes engineering, data and AI, I want to hear it. Write to me.",
               })}
             </p>
             <p className={s.links}>

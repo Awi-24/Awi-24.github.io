@@ -57,7 +57,7 @@ type Piece = {
 
 export function createCarScene(
   canvas: HTMLCanvasElement,
-  opts: { reducedMotion: boolean; onPick: (p: PartId) => void; onFrame: (b: Bounds) => void },
+  opts: { reducedMotion: boolean; maxWidth: number; onPick: (p: PartId) => void; onFrame: (b: Bounds) => void },
 ) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -439,13 +439,14 @@ export function createCarScene(
     stage.position.y = 0.8 - now.y;
 
     // no desktop o objeto fica do lado oposto ao texto
-    const usable = wide ? lerp(lerp(0.37, 0.9, Math.min(1, now.low * 10)), 0.56, Math.abs(now.side)) : 1;
-    const fit = Math.max(1, 1.3 / ((width * usable) / height));
+    const usable = wide ? lerp(lerp(0.42, 0.9, Math.min(1, now.low * 10)), 0.56, Math.abs(now.side)) : 1;
+    const room = Math.min(width, opts.maxWidth); // em tela larga, tudo fica dentro da coluna da página
+    const fit = Math.max(1, 1.3 / ((room * usable) / height));
     const dist = now.dist * fit;
     const midY = 0.8;
     camera.position.set(0, midY + Math.sin(now.pitch) * dist, Math.cos(now.pitch) * dist);
     camera.lookAt(0, midY, 0);
-    const shiftX = wide ? -0.22 * now.side * width : 0;
+    const shiftX = wide ? -0.22 * now.side * room : 0;
     const shiftY = wide ? -now.low * height : 0;
     camera.setViewOffset(width, height, shiftX, shiftY, width, height);
     camera.updateMatrixWorld();
