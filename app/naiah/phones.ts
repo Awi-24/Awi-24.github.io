@@ -29,13 +29,16 @@ const WIDE: Pose[] = [
   { x: -0.62, y: -0.3, z: 0.2, rx: 0.16, ry: 3.5 * T + 0.5, rz: 0.16, s: 1.32 },
   { x: -0.34, y: -0.28, z: 0, rx: 0.06, ry: 4 * T + 0.62, rz: 0, s: 0.74 },
 ]
+// No celular, `s` = 1 preenche o espaço entre o cabeçalho e o texto, e `y` parte do centro dele (ver frame()).
+const HEAD_PX = 60
+const TEXT_PX = 268
 const TALL: Pose[] = [
-  { x: 0.08, y: 0.27, z: 0, rx: 0.12, ry: -0.42, rz: 0.06, s: 0.68 },
-  { x: -0.12, y: 0.27, z: 0, rx: 0.08, ry: T + 0.42, rz: -0.07, s: 0.68 },
-  { x: 0, y: 0.27, z: 0, rx: 0.2, ry: 2 * T - 0.12, rz: 0, s: 0.68 },
-  { x: 0.1, y: 0.28, z: 0, rx: -0.08, ry: 3 * T - 0.38, rz: -0.2, s: 0.68 },
-  { x: 0.04, y: 0.29, z: 0, rx: 0.14, ry: 3.5 * T + 0.5, rz: 0.2, s: 0.7 },
-  { x: -0.44, y: 0.28, z: 0, rx: 0.06, ry: 4 * T + 0.6, rz: 0, s: 0.5 },
+  { x: 0.1, y: 0, z: 0, rx: 0.12, ry: -0.42, rz: 0.06, s: 1 },
+  { x: -0.12, y: 0, z: 0, rx: 0.08, ry: T + 0.42, rz: -0.07, s: 1 },
+  { x: 0, y: 0, z: 0, rx: 0.16, ry: 2 * T - 0.12, rz: 0, s: 1 },
+  { x: 0.08, y: 0, z: 0, rx: -0.08, ry: 3 * T - 0.38, rz: -0.16, s: 0.95 },
+  { x: 0.04, y: 0, z: 0, rx: 0.14, ry: 3.5 * T + 0.5, rz: 0.16, s: 0.95 },
+  { x: -0.45, y: -0.03, z: 0, rx: 0.06, ry: 4 * T + 0.6, rz: 0, s: 0.72 },
 ]
 
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v))
@@ -276,6 +279,7 @@ export function mountPhones(canvas: HTMLCanvasElement, getProgress: () => number
   if (!still) addEventListener("pointermove", onMove)
 
   let p = getProgress()
+  let viewH = innerHeight
   let last = 0
   let qrAt = 0
   let seed = 1
@@ -291,7 +295,13 @@ export function mountPhones(canvas: HTMLCanvasElement, getProgress: () => number
     mouse.sx += (mouse.x - mouse.sx) * (1 - Math.exp(-dt * 4))
     mouse.sy += (mouse.y - mouse.sy) * (1 - Math.exp(-dt * 4))
 
-    const poses = innerWidth >= 768 ? WIDE : TALL
+    // A barra do navegador some e volta durante a rolagem: o aparelho acompanha a altura visível sem dar tranco.
+    viewH += (innerHeight - viewH) * (1 - Math.exp(-dt * 7))
+    const full = canvas.clientHeight || 1
+    const room = Math.max(180, viewH - HEAD_PX - TEXT_PX)
+    const fit = Math.min((1.27 * room) / full, hw * 1.75)
+    const mid = 1 - (2 * HEAD_PX + room) / full
+    const poses = innerWidth >= 768 ? WIDE : TALL.map((q) => ({ ...q, s: q.s * fit, y: q.y + mid }))
     const i = Math.min(LAST - 1, Math.max(0, Math.floor(p)))
     const f = p - i
     const k = smooth((f - 0.2) / 0.6)

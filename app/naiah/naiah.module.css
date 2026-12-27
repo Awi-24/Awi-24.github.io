@@ -12,3 +12,34 @@ html:has(.page)::-webkit-scrollbar { display: none; }
   to { transform: translate(var(--dx), var(--dy)); opacity: 0.25; }
 }
 @media (prefers-reduced-motion: reduce) { .mote { animation: none; opacity: 0.6; } }
+
+/* Desenhos que se montam com a rolagem (só CSS). Sem suporte ou com movimento reduzido, já aparecem prontos. */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .scene { view-timeline: --scene block; }
+    .draw, .pop, .fade, .rise, .widen, .icon > * {
+      --from: calc(35% + var(--k, 0) * 60%);
+      animation: linear both;
+      animation-timeline: --scene;
+      animation-range: entry var(--from) entry calc(var(--from) + 45%);
+    }
+    .pop, .rise, .widen { transform-box: fill-box; transform-origin: center; }
+    .rise { transform-origin: bottom; }
+    .widen { transform-origin: 54% 50%; }
+    .draw { stroke-dasharray: 1 2; animation-name: draw; }
+    .pop { animation-name: pop; }
+    .fade { animation-name: fade; }
+    .rise { animation-name: rise; }
+    .widen { animation-name: widen; }
+    .icon > * { stroke-dasharray: 64 70; animation-name: trace; }
+    .icon > :nth-child(2) { --k: 0.2; }
+    .icon > :nth-child(3) { --k: 0.35; }
+    .icon > :nth-child(n + 4) { --k: 0.5; }
+  }
+}
+@keyframes draw { from { stroke-dashoffset: 1.02; } to { stroke-dashoffset: 0; } }
+@keyframes trace { from { stroke-dashoffset: 66; } to { stroke-dashoffset: 0; } }
+@keyframes pop { from { transform: scale(0); } 70% { transform: scale(1.2); } to { transform: none; } }
+@keyframes fade { from { opacity: 0; } }
+@keyframes rise { from { transform: scaleY(0); } to { transform: none; } }
+@keyframes widen { from { transform: scaleX(0); } to { transform: none; } }

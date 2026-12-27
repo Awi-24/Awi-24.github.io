@@ -125,10 +125,10 @@ function Chapter({ p, i, active, title, text, children }: { p: MotionValue<numbe
   const opacity = useTransform(p, stops, [i === 0 ? 1 : 0, 1, 1, i === LAST ? 1 : 0])
   const y = useTransform(p, stops, [i === 0 ? 0 : 60, 0, 0, i === LAST ? 0 : -60])
   const Title = i === 0 ? "h1" : "h2"
-  const head = <Title className="max-w-[13ch] text-[2.1rem] whitespace-pre-line font-extrabold leading-[1.04] tracking-tight md:text-5xl lg:text-7xl" style={{ textWrap: "balance" }}>{title}</Title>
-  const body = <p className="mt-3 max-w-[40ch] text-[15px] leading-relaxed text-[var(--muted)] md:mt-6 md:text-lg">{text}</p>
+  const head = <Title className="max-w-[13ch] text-[2.25rem] whitespace-pre-line font-extrabold leading-[1.04] tracking-tight md:text-5xl lg:text-7xl" style={{ textWrap: "balance" }}>{title}</Title>
+  const body = <p className="mt-3 max-w-[42ch] leading-normal text-[var(--muted)] md:mt-6 md:text-lg md:leading-relaxed">{text}</p>
   return (
-    <motion.div className="absolute inset-x-5 bottom-20 top-[62svh] md:inset-y-0" style={{ opacity, y, pointerEvents: active ? "auto" : "none" }}>
+    <motion.div className="absolute inset-x-5 bottom-20 md:inset-y-0" style={{ opacity, y, pointerEvents: active ? "auto" : "none" }}>
       {i === SPLIT ? (
         <div className="flex h-full flex-col md:flex-row md:justify-between">
           <div className="md:w-[30%] md:pt-[26svh]">{head}</div>
@@ -136,13 +136,14 @@ function Chapter({ p, i, active, title, text, children }: { p: MotionValue<numbe
         </div>
       ) : (
         <div className={`flex h-full flex-col ${PLACE[i]}`}>
-          <div className={i === LAST ? "md:[&>*]:mx-auto md:[&>h2]:max-w-[20ch] md:[&>h2]:text-5xl" : "md:max-w-[44%]"}>{head}{body}{children}</div>
+          <div className={i === LAST ? "[&>h2]:max-w-[16ch] md:[&>*]:mx-auto md:[&>h2]:max-w-[20ch] md:[&>h2]:text-5xl" : "md:max-w-[44%]"}>{head}{body}{children}</div>
         </div>
       )}
     </motion.div>
   )
 }
 
+// lvh no palco: ele cobre a tela toda mesmo quando a barra do navegador some; o texto usa dvh e fica na parte visível.
 /** Palco 3D. O three.js só é baixado no navegador; sem WebGL, sobra a captura da tela inicial. */
 function Stage({ p, still }: { p: MotionValue<number>; still: boolean }) {
   const canvas = useRef<HTMLCanvasElement>(null)
@@ -193,8 +194,8 @@ export default function NaiahPage() {
 
   return (
     <motion.div className={`${s.page} ${roboto.className} bg-[var(--bg)] text-[var(--ink)]`} style={vars as never}>
-      <div ref={track} style={{ height: `${LAST * 150 + 100}svh` }}>
-        <div className="sticky top-0 h-svh overflow-hidden">
+      <div ref={track} style={{ height: `${LAST * 150 + 100}lvh` }}>
+        <div className="sticky top-0 h-lvh overflow-hidden">
           <div className={`absolute inset-0 ${s.dots}`} style={{ "--dot": "#E4DCCD" } as React.CSSProperties} aria-hidden />
           <Layer p={p} i={1} style={{ background: "linear-gradient(#0D1F0F, #244A22 70%, #3A6A2C)" }}><Motes color="#FFE98A" /></Layer>
           <Layer p={p} i={2} style={{ background: "linear-gradient(#020204 35%, #2C0726 75%, #641660)" }}><Motes color="#FF9A7A" /></Layer>
@@ -215,7 +216,7 @@ export default function NaiahPage() {
 
           <Stage p={p} still={still} />
 
-          <div className="relative z-10 mx-auto h-full max-w-6xl">
+          <div className="absolute inset-x-0 top-0 z-10 mx-auto h-dvh max-w-6xl">
             {t.chapters.map(([title, text], i) => (
               <Chapter key={i} p={p} i={i} active={active === i} title={title} text={text}>
                 {i === 0 && <p className="mt-4 font-extrabold text-[var(--accent)] md:mt-8 md:text-lg">{t.soon}</p>}
@@ -233,7 +234,7 @@ export default function NaiahPage() {
                     </button>
                   )
                 })}
-                <span className="ml-2 text-sm font-medium leading-tight">{t.theme} {CHAPTERS[active].theme[lang]}</span>
+                <span className="ml-2 text-sm font-medium leading-tight"><span className="max-sm:hidden">{t.theme} </span>{CHAPTERS[active].theme[lang]}</span>
               </nav>
           </div>
         </div>
@@ -249,8 +250,8 @@ export default function NaiahPage() {
             {t.privacy.map(([name, text], i) => {
               const Icon = PRIVACY_ICONS[i]
               return (
-              <div key={name} className="border-t border-[var(--line)] py-7">
-                <Icon className="mb-4 size-9 text-[var(--accent)]" strokeWidth={1.75} aria-hidden />
+              <div key={name} className={`${s.scene} border-t border-[var(--line)] py-8`}>
+                <Icon className={`${s.icon} mb-5 size-14 text-[var(--accent)]`} strokeWidth={1.5} aria-hidden />
                 <dt className="text-xl font-extrabold">{name}</dt>
                 <dd className="mt-2 max-w-[52ch] leading-relaxed text-[var(--muted)]">{text}</dd>
               </div>

@@ -1,6 +1,11 @@
 // Cada estudo que o Naiah cita, com um desenho do próprio resultado.
 // Números e fontes: naia/ui/i18n/messages.ts ("Como o Naiah calcula").
 
+import s from "./naiah.module.css"
+
+/** Ordem de entrada (0 a 1) de cada peça enquanto a caixa sobe na tela. */
+const step = (k: number) => ({ "--k": k }) as React.CSSProperties
+
 const DAYS = Array.from({ length: 28 }, (_, i) => i + 1)
 
 /** 28 dias em duas fileiras, com um intervalo marcado. */
@@ -11,8 +16,9 @@ function Month({ from, to, crossed }: { from: number; to: number; crossed?: bool
     const on = d >= from && d <= to
     return (
       <g key={d}>
-        <circle cx={x} cy={y} r={6.5} fill={on && !crossed ? "var(--accent)" : "none"} stroke={on ? "var(--accent)" : "var(--line)"} strokeWidth={2} />
-        {on && crossed && <path d={`M${x - 4.6} ${y + 4.6}l9.2 -9.2`} stroke="var(--accent)" strokeWidth={2} />}
+        <circle cx={x} cy={y} r={6.5} fill="none" stroke="var(--line)" strokeWidth={2} />
+        {on && <circle className={s.pop} style={step(d / 28)} cx={x} cy={y} r={6.5} fill={crossed ? "#FFFDF8" : "var(--accent)"} stroke="var(--accent)" strokeWidth={2} />}
+        {on && crossed && <path className={s.pop} style={step(d / 28)} d={`M${x - 4.6} ${y + 4.6}l9.2 -9.2`} stroke="var(--accent)" strokeWidth={2} />}
       </g>
     )
   })
@@ -37,25 +43,30 @@ const bell = `M${DAYS.concat(29, 30, 31, 32, 33).map((_, i) => {
 const DRAWINGS = [
   // 6 dias que terminam na ovulação
   <g key="w95">
-    {[0, 1, 2, 3, 4, 5].map((i) => <circle key={i} cx={30 + i * 44} cy={46} r={i === 5 ? 11 : 13} fill="var(--accent)" fillOpacity={0.3 + i * 0.14} />)}
-    <circle cx={250} cy={46} r={18} fill="none" stroke="var(--ink)" strokeWidth={2.5} />
+    <path className={s.draw} style={step(0)} pathLength={1} d="M30 46H232" stroke="var(--accent)" strokeWidth={2.5} />
+    {[0, 1, 2, 3, 4, 5].map((i) => <circle key={`p${i}`} className={s.pop} style={step(i / 6)} cx={30 + i * 44} cy={46} r={i === 5 ? 11 : 13} fill="#FFFDF8" />)}
+    {[0, 1, 2, 3, 4, 5].map((i) => <circle key={i} className={s.pop} style={step(i / 6)} cx={30 + i * 44} cy={46} r={i === 5 ? 11 : 13} fill="var(--accent)" fillOpacity={0.3 + i * 0.14} />)}
+    <circle className={s.draw} style={step(1)} pathLength={1} cx={250} cy={46} r={18} fill="none" stroke="var(--ink)" strokeWidth={2.5} />
   </g>,
   <Month key="w00" from={6} to={21} />,
   <Month key="a02" from={8} to={19} crossed />,
   <Ruler key="l84">
-    <path d={bell} fill="var(--accent)" fillOpacity={0.22} stroke="var(--accent)" strokeWidth={2.5} />
-    <path d={`M${at(14.13)} 14V72`} stroke="var(--ink)" strokeWidth={2.5} />
+    <path className={s.fade} style={step(0.8)} d={bell} fill="var(--accent)" fillOpacity={0.22} />
+    <path className={s.draw} style={step(0.2)} pathLength={1} d={bell} fill="none" stroke="var(--accent)" strokeWidth={2.5} />
+    <path className={s.draw} style={step(1)} pathLength={1} d={`M${at(14.13)} 72V14`} stroke="var(--ink)" strokeWidth={2.5} />
   </Ruler>,
   <Ruler key="b19">
-    <rect x={at(7)} y={36} width={at(17) - at(7)} height={20} rx={10} fill="var(--accent)" fillOpacity={0.22} stroke="var(--accent)" strokeWidth={2.5} />
-    <path d={`M${at(12.4)} 26V72`} stroke="var(--ink)" strokeWidth={2.5} />
+    <rect className={s.widen} style={step(0.2)} x={at(7)} y={36} width={at(17) - at(7)} height={20} rx={10} fill="var(--accent)" fillOpacity={0.22} stroke="var(--accent)" strokeWidth={2.5} />
+    <path className={s.draw} style={step(1)} pathLength={1} d={`M${at(12.4)} 72V26`} stroke="var(--ink)" strokeWidth={2.5} />
   </Ruler>,
   // Pessoas de idades diferentes
   <g key="g20" fill="var(--accent)">
     {[0.62, 0.74, 0.86, 1, 0.94].map((k, i) => (
       <g key={i} transform={`translate(${36 + i * 52} 80) scale(${k})`} fillOpacity={0.35 + i * 0.15}>
-        <circle cy={-56} r={12} />
-        <path d="M-18 0v-20a18 18 0 0 1 36 0V0z" />
+        <g className={s.rise} style={step(i / 5)}>
+          <circle cy={-56} r={12} />
+          <path d="M-18 0v-20a18 18 0 0 1 36 0V0z" />
+        </g>
       </g>
     ))}
   </g>,
@@ -81,11 +92,14 @@ const STUDIES = {
 }
 const AUTHORS = ["Wilcox, 1995", "Wilcox, 2000", "Arévalo, 2002", "Lenton, 1984", "Bull, 2019", "Grieger & Norman, 2020"]
 
+const FORECAST = { pt: ["Sua previsão", "Os estudos dão o ponto de partida. Os seus registros fazem o resto, sem sair do celular."], en: ["Your forecast", "The studies give the starting point. Your records do the rest, without leaving the phone."] }
+
 export function Studies({ lang }: { lang: "pt" | "en" }) {
   return (
+    <>
     <ul className="mt-14 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
       {STUDIES[lang].map(([finding, text, use, journal], i) => (
-        <li key={AUTHORS[i]} className="flex flex-col rounded-2xl border-2 border-[var(--ink)] bg-[#FFFDF8] p-6">
+        <li key={AUTHORS[i]} className={`${s.scene} flex flex-col rounded-2xl border-2 border-[var(--ink)] bg-[#FFFDF8] p-6`}>
           <svg viewBox="0 0 280 92" className="w-full" aria-hidden>{DRAWINGS[i]}</svg>
           <h3 className="mt-5 text-2xl font-extrabold tracking-tight">{finding}</h3>
           <p className="mt-2 leading-relaxed text-[var(--muted)]">{text}</p>
@@ -94,5 +108,22 @@ export function Studies({ lang }: { lang: "pt" | "en" }) {
         </li>
       ))}
     </ul>
+    {/* Os estudos se ligam na previsão */}
+    <div className={`${s.scene} text-center`}>
+      <svg viewBox="0 0 1000 190" className="w-full" fill="none" stroke="var(--accent)" strokeWidth={3} aria-hidden>
+        {[167, 500, 833].map((x) => (
+          <g key={x}>
+            <path className={s.draw} style={step(0.1)} pathLength={1} d={`M${x} 0C${x} 120 500 60 500 190`} />
+            <circle className={s.pop} style={step(0)} cx={x} cy={7} r={7} fill="var(--accent)" stroke="none" />
+          </g>
+        ))}
+      </svg>
+      <div className={`${s.pop} mx-auto grid size-24 place-items-center rounded-full bg-[var(--accent)]`} style={step(1)}>
+        <span className="block size-12 bg-[#FFFDF8]" style={{ mask: "url(/naiah/moon.png) center / contain no-repeat" }} aria-hidden />
+      </div>
+      <h3 className="mt-6 text-3xl font-extrabold tracking-tight md:text-4xl">{FORECAST[lang][0]}</h3>
+      <p className="mx-auto mt-3 max-w-[44ch] text-lg leading-relaxed text-[var(--muted)]">{FORECAST[lang][1]}</p>
+    </div>
+    </>
   )
 }
