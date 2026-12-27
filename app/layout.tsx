@@ -10,7 +10,7 @@ const _orbitron = Orbitron({ subsets: ["latin"], variable: "--font-orbitron" });
 
 export const metadata: Metadata = {
   title: 'Adrian Widmer — Software Engineer & Researcher',
-  description: 'Portfólio de Adrian Widmer: engenharia de software, machine learning e pesquisa aplicada.',
+  description: 'Portfólio de Adrian Widmer: engenharia de software, IA aplicada, machine learning e pesquisa.',
   icons: {
     icon: [
       {
